@@ -14,4 +14,4 @@ git add appcast.xml
 git commit -q -m "Стрічка оновлень: $version"
 git push origin main:main
 # Версію називає і Homebrew. Його репозиторій лежить поруч із цим.
-if [ -x ../homebrew-tap/bump.sh ]; then ../homebrew-tap/bump.sh svitlo "$version" "$image"; fi
+if [ -x ../homebrew-tap/bump.sh ]; then ../homebrew-tap/bump.sh svitlo "$version" "$PWD/$image"; fi
