@@ -81,7 +81,7 @@ final class Updater: NSObject, ObservableObject {
     }
 
     func look(byHand: Bool = false) {
-        guard let sparkle, !sparkle.sessionInProgress else { return }
+        guard let sparkle, !sparkle.sessionInProgress, !isBusy else { return }
         answer = nil
         isLooking = byHand
         lookedAt = Date()
@@ -104,9 +104,13 @@ final class Updater: NSObject, ObservableObject {
     // MARK: Встановлення
 
     func install() {
-        guard let sparkle, release != nil, sparkle.canCheckForUpdates else { return }
+        guard let sparkle, release != nil, !isBusy else { return }
         stage = .downloading(nil)
-        sparkle.checkForUpdates()
+        Task {
+            // Може ще тривати пошук, а оновлення починається тільки після нього.
+            for _ in 0..<180 where !sparkle.canCheckForUpdates { try? await Task.sleep(for: .milliseconds(500)) }
+            if sparkle.canCheckForUpdates { sparkle.checkForUpdates() } else { stage = .failed("Не вдалося почати оновлення.") }
+        }
     }
 
     private func found(_ item: SUAppcastItem) {
@@ -117,11 +121,7 @@ final class Updater: NSObject, ObservableObject {
         guard stage == .waiting else { return }
         // «Пізніше» стосується й оновлень без запитань.
         if installsByItself, laterUntil < Date(), !NSApp.isActive {
-            // Пошук ще триває; наступний може початися тільки після нього.
-            Task {
-                try? await Task.sleep(for: .seconds(1))
-                install()
-            }
+            install()
         } else if UserDefaults.standard.string(forKey: Self.toldKey) != release.version {
             UserDefaults.standard.set(release.version, forKey: Self.toldKey)
             Task { await notifier.deliver(release) }
