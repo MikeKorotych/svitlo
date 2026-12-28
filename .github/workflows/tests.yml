@@ -1,0 +1,17 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: ./Tests/run-parser-check.sh
+      - run: xcodebuild -quiet -project Svitlo.xcodeproj -scheme Svitlo -configuration Release -derivedDataPath build/xcode CODE_SIGNING_ALLOWED=NO build

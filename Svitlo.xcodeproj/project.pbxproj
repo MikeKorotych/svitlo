@@ -1,0 +1,574 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		037C3CB3169CCF350188A93F /* Places.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B368711A874668BB1F732BD /* Places.swift */; };
+		03FFED4F79EE4DF99D87D654 /* UpdateCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 188BB7C7BAB7917A5514A010 /* UpdateCard.swift */; };
+		05077168AF4F60E95EA5D299 /* PlaceDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = B284780DB71EB91A250014D0 /* PlaceDetail.swift */; };
+		099AE7F409D4549522442FD4 /* Schedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B48DAB3738A231C7B623A5 /* Schedule.swift */; };
+		0B54CB76A71DB498567A7C51 /* AppLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 569921308F80CD428FDCC0A5 /* AppLinks.swift */; };
+		14C1B26ACE2ABA6B35100B7C /* ThemeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A94FB25AFE849DF1A82C1BBB /* ThemeModel.swift */; };
+		1A09B9BE23E4FD752A701536 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91FC21FC8DBD5C652F16A5DF /* Theme.swift */; };
+		286C589E716F69B7DAE0CBEF /* NotificationPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 366F345A77CAFE53012F46EC /* NotificationPlanner.swift */; };
+		40ADA38B5FC0D5710703C1D9 /* Regions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E95CF12ED6C4C11DD6C924 /* Regions.swift */; };
+		423AC0F020C034C666EC8329 /* SvitloApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66C70F0B6C190E6F0BCCB6C3 /* SvitloApp.swift */; };
+		42927530E35D9E772D6EE9D4 /* PlaceEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00F0EF20D674620D1CB3C16 /* PlaceEditor.swift */; };
+		590CC2EE63AF8787BA159486 /* WidgetTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74E8AA020FA7CF02D4FFBC57 /* WidgetTheme.swift */; };
+		67B95B09F57D3CF682FCA96E /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 490C252B99ECF054D59D53B7 /* Demo.swift */; };
+		7003FA8566FA97FCB8CEC5B9 /* Places.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B368711A874668BB1F732BD /* Places.swift */; };
+		72DD2307346D4AE75101C425 /* Regions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E95CF12ED6C4C11DD6C924 /* Regions.swift */; };
+		791302742D30E6A453FDE9E4 /* SvitloWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 139243579E423636A8E20EA2 /* SvitloWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8168EF0F2C2DA1865B49B6EB /* ScheduleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF0B4220B26DA87D997624F /* ScheduleViews.swift */; };
+		8329999F4FDD3864A386C3ED /* Sources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D68CCCEE3B03B9E170E996F /* Sources.swift */; };
+		8480833FB2D87239F9BEB10F /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = BB9C828A23FBA86A962F0A70 /* Sparkle */; };
+		85FC1BAF99C61B04BB88AA69 /* Release.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AE356793C59C15F1DF567B /* Release.swift */; };
+		8E2793FFC4F80284E2A01675 /* Sources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D68CCCEE3B03B9E170E996F /* Sources.swift */; };
+		98AB914595C20530475D17DA /* Schedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B48DAB3738A231C7B623A5 /* Schedule.swift */; };
+		AB9B324E66A366E0203F6327 /* SvitloWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 489C946D467A4F5B5F90EA0C /* SvitloWidget.swift */; };
+		B105C25C3BE740E1F74774C4 /* ThemeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A94FB25AFE849DF1A82C1BBB /* ThemeModel.swift */; };
+		BAEAEE3AC695E162BBBCC67B /* ScheduleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF0B4220B26DA87D997624F /* ScheduleViews.swift */; };
+		D73195E2BF8AE21E1905AA14 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 46B9F1A2F0DBAE37DD7EB17C /* Assets.xcassets */; };
+		D8A92102FF813E9912C7C81F /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59B34BEB3302BA1E0694DE96 /* Updater.swift */; };
+		E3FA9C0260FF9D2D1D942F68 /* ThemeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74AF112028C56E80D6CDBCC1 /* ThemeSettings.swift */; };
+		EAAE54229C1A2C66211AC154 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC29B01934741B5660C01A2F /* AppModel.swift */; };
+		FCED8F83C7F05132F77B12BD /* WidgetTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74E8AA020FA7CF02D4FFBC57 /* WidgetTheme.swift */; };
+		FE4CD6AA93166C2117E60AE4 /* UpdateNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EA108CAFB12619AF3D2C507 /* UpdateNotifier.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		25B1FC08599BDD7F6D017906 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A86595FDCE011EDF11F24F02 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 28A5FF4AEA9B0D012FC183DC;
+			remoteInfo = SvitloWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F756DBF496BC721759E092D1 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				791302742D30E6A453FDE9E4 /* SvitloWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		06B48DAB3738A231C7B623A5 /* Schedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Schedule.swift; sourceTree = "<group>"; };
+		139243579E423636A8E20EA2 /* SvitloWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SvitloWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		139BD5D4F2D26554C247584F /* Svitlo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Svitlo.entitlements; sourceTree = "<group>"; };
+		188BB7C7BAB7917A5514A010 /* UpdateCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateCard.swift; sourceTree = "<group>"; };
+		23AE356793C59C15F1DF567B /* Release.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Release.swift; sourceTree = "<group>"; };
+		366F345A77CAFE53012F46EC /* NotificationPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationPlanner.swift; sourceTree = "<group>"; };
+		3EA108CAFB12619AF3D2C507 /* UpdateNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateNotifier.swift; sourceTree = "<group>"; };
+		46B9F1A2F0DBAE37DD7EB17C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		46E95CF12ED6C4C11DD6C924 /* Regions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Regions.swift; sourceTree = "<group>"; };
+		489C946D467A4F5B5F90EA0C /* SvitloWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SvitloWidget.swift; sourceTree = "<group>"; };
+		490C252B99ECF054D59D53B7 /* Demo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Demo.swift; sourceTree = "<group>"; };
+		4BEA2BCBEED86A76474C1307 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		569921308F80CD428FDCC0A5 /* AppLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLinks.swift; sourceTree = "<group>"; };
+		59B34BEB3302BA1E0694DE96 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
+		5AB983158D060CD74DF245AE /* SvitloWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SvitloWidget.entitlements; sourceTree = "<group>"; };
+		66C70F0B6C190E6F0BCCB6C3 /* SvitloApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SvitloApp.swift; sourceTree = "<group>"; };
+		74AF112028C56E80D6CDBCC1 /* ThemeSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeSettings.swift; sourceTree = "<group>"; };
+		74E8AA020FA7CF02D4FFBC57 /* WidgetTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTheme.swift; sourceTree = "<group>"; };
+		8B368711A874668BB1F732BD /* Places.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Places.swift; sourceTree = "<group>"; };
+		8D68CCCEE3B03B9E170E996F /* Sources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources.swift; sourceTree = "<group>"; };
+		8FF0B4220B26DA87D997624F /* ScheduleViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleViews.swift; sourceTree = "<group>"; };
+		91FC21FC8DBD5C652F16A5DF /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		A94FB25AFE849DF1A82C1BBB /* ThemeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeModel.swift; sourceTree = "<group>"; };
+		B284780DB71EB91A250014D0 /* PlaceDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceDetail.swift; sourceTree = "<group>"; };
+		BC29B01934741B5660C01A2F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		BC50C783F84101CB50844382 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		DA4886AEE0DBF7FBD87ECD84 /* Svitlo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Svitlo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F00F0EF20D674620D1CB3C16 /* PlaceEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceEditor.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		426CE87E2C8E5BAF137BD1CF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8480833FB2D87239F9BEB10F /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3B5FB942967CC5C18278D48B /* App */ = {
+			isa = PBXGroup;
+			children = (
+				569921308F80CD428FDCC0A5 /* AppLinks.swift */,
+				BC29B01934741B5660C01A2F /* AppModel.swift */,
+				46B9F1A2F0DBAE37DD7EB17C /* Assets.xcassets */,
+				490C252B99ECF054D59D53B7 /* Demo.swift */,
+				4BEA2BCBEED86A76474C1307 /* Info.plist */,
+				366F345A77CAFE53012F46EC /* NotificationPlanner.swift */,
+				B284780DB71EB91A250014D0 /* PlaceDetail.swift */,
+				F00F0EF20D674620D1CB3C16 /* PlaceEditor.swift */,
+				23AE356793C59C15F1DF567B /* Release.swift */,
+				139BD5D4F2D26554C247584F /* Svitlo.entitlements */,
+				66C70F0B6C190E6F0BCCB6C3 /* SvitloApp.swift */,
+				91FC21FC8DBD5C652F16A5DF /* Theme.swift */,
+				74AF112028C56E80D6CDBCC1 /* ThemeSettings.swift */,
+				188BB7C7BAB7917A5514A010 /* UpdateCard.swift */,
+				3EA108CAFB12619AF3D2C507 /* UpdateNotifier.swift */,
+				59B34BEB3302BA1E0694DE96 /* Updater.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		5F22E010D624139A5DAE3A8C /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				8B368711A874668BB1F732BD /* Places.swift */,
+				46E95CF12ED6C4C11DD6C924 /* Regions.swift */,
+				06B48DAB3738A231C7B623A5 /* Schedule.swift */,
+				8FF0B4220B26DA87D997624F /* ScheduleViews.swift */,
+				8D68CCCEE3B03B9E170E996F /* Sources.swift */,
+				A94FB25AFE849DF1A82C1BBB /* ThemeModel.swift */,
+				74E8AA020FA7CF02D4FFBC57 /* WidgetTheme.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		77163BCFE8BF5D4418150511 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DA4886AEE0DBF7FBD87ECD84 /* Svitlo.app */,
+				139243579E423636A8E20EA2 /* SvitloWidgetExtension.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C4414E118814F08DD182B451 = {
+			isa = PBXGroup;
+			children = (
+				3B5FB942967CC5C18278D48B /* App */,
+				5F22E010D624139A5DAE3A8C /* Shared */,
+				E1D02F9521A49BCBE9F4A716 /* Widget */,
+				77163BCFE8BF5D4418150511 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E1D02F9521A49BCBE9F4A716 /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				BC50C783F84101CB50844382 /* Info.plist */,
+				5AB983158D060CD74DF245AE /* SvitloWidget.entitlements */,
+				489C946D467A4F5B5F90EA0C /* SvitloWidget.swift */,
+			);
+			path = Widget;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		28A5FF4AEA9B0D012FC183DC /* SvitloWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 808BE4555AD75BD12A89724B /* Build configuration list for PBXNativeTarget "SvitloWidgetExtension" */;
+			buildPhases = (
+				FA7A074A50EE722FCC525DB9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SvitloWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = SvitloWidgetExtension;
+			productReference = 139243579E423636A8E20EA2 /* SvitloWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		B7C2B4BB732E8FDAF7AA6E83 /* Svitlo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6049D877D0B02F6DC542D9F5 /* Build configuration list for PBXNativeTarget "Svitlo" */;
+			buildPhases = (
+				FA6E01D17C348AB887A5BD39 /* Sources */,
+				332636C55750FAE902AAC311 /* Resources */,
+				426CE87E2C8E5BAF137BD1CF /* Frameworks */,
+				F756DBF496BC721759E092D1 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				93152B4D3BFA00E7F2979F49 /* PBXTargetDependency */,
+			);
+			name = Svitlo;
+			packageProductDependencies = (
+				BB9C828A23FBA86A962F0A70 /* Sparkle */,
+			);
+			productName = Svitlo;
+			productReference = DA4886AEE0DBF7FBD87ECD84 /* Svitlo.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A86595FDCE011EDF11F24F02 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					28A5FF4AEA9B0D012FC183DC = {
+						DevelopmentTeam = BC49CVRKN2;
+						ProvisioningStyle = Automatic;
+					};
+					B7C2B4BB732E8FDAF7AA6E83 = {
+						DevelopmentTeam = BC49CVRKN2;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = BB167FE96F5C18001889675B /* Build configuration list for PBXProject "Svitlo" */;
+			developmentRegion = uk;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				uk,
+			);
+			mainGroup = C4414E118814F08DD182B451;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AA2ADC2ADD9B36BE3A94BA50 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 77163BCFE8BF5D4418150511 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B7C2B4BB732E8FDAF7AA6E83 /* Svitlo */,
+				28A5FF4AEA9B0D012FC183DC /* SvitloWidgetExtension */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		332636C55750FAE902AAC311 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D73195E2BF8AE21E1905AA14 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		FA6E01D17C348AB887A5BD39 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0B54CB76A71DB498567A7C51 /* AppLinks.swift in Sources */,
+				EAAE54229C1A2C66211AC154 /* AppModel.swift in Sources */,
+				67B95B09F57D3CF682FCA96E /* Demo.swift in Sources */,
+				286C589E716F69B7DAE0CBEF /* NotificationPlanner.swift in Sources */,
+				05077168AF4F60E95EA5D299 /* PlaceDetail.swift in Sources */,
+				42927530E35D9E772D6EE9D4 /* PlaceEditor.swift in Sources */,
+				7003FA8566FA97FCB8CEC5B9 /* Places.swift in Sources */,
+				72DD2307346D4AE75101C425 /* Regions.swift in Sources */,
+				85FC1BAF99C61B04BB88AA69 /* Release.swift in Sources */,
+				98AB914595C20530475D17DA /* Schedule.swift in Sources */,
+				8168EF0F2C2DA1865B49B6EB /* ScheduleViews.swift in Sources */,
+				8E2793FFC4F80284E2A01675 /* Sources.swift in Sources */,
+				423AC0F020C034C666EC8329 /* SvitloApp.swift in Sources */,
+				1A09B9BE23E4FD752A701536 /* Theme.swift in Sources */,
+				14C1B26ACE2ABA6B35100B7C /* ThemeModel.swift in Sources */,
+				E3FA9C0260FF9D2D1D942F68 /* ThemeSettings.swift in Sources */,
+				03FFED4F79EE4DF99D87D654 /* UpdateCard.swift in Sources */,
+				FE4CD6AA93166C2117E60AE4 /* UpdateNotifier.swift in Sources */,
+				D8A92102FF813E9912C7C81F /* Updater.swift in Sources */,
+				FCED8F83C7F05132F77B12BD /* WidgetTheme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FA7A074A50EE722FCC525DB9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				037C3CB3169CCF350188A93F /* Places.swift in Sources */,
+				40ADA38B5FC0D5710703C1D9 /* Regions.swift in Sources */,
+				099AE7F409D4549522442FD4 /* Schedule.swift in Sources */,
+				BAEAEE3AC695E162BBBCC67B /* ScheduleViews.swift in Sources */,
+				8329999F4FDD3864A386C3ED /* Sources.swift in Sources */,
+				AB9B324E66A366E0203F6327 /* SvitloWidget.swift in Sources */,
+				B105C25C3BE740E1F74774C4 /* ThemeModel.swift in Sources */,
+				590CC2EE63AF8787BA159486 /* WidgetTheme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		93152B4D3BFA00E7F2979F49 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 28A5FF4AEA9B0D012FC183DC /* SvitloWidgetExtension */;
+			targetProxy = 25B1FC08599BDD7F6D017906 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0125C7D5A090E1851962F488 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/Svitlo.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ua.korotych.svitlo;
+				PRODUCT_NAME = Svitlo;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		29DAF7B3E99A67BC436E8899 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/SvitloWidget.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ua.korotych.svitlo.widget;
+				PRODUCT_NAME = SvitloWidgetExtension;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		74ADA7DF6ACF619FEA05B349 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = BC49CVRKN2;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		938EA2648627CCBDC85F10DE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/SvitloWidget.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ua.korotych.svitlo.widget;
+				PRODUCT_NAME = SvitloWidgetExtension;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		B77AD0A9E38C69C23D863199 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/Svitlo.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ua.korotych.svitlo;
+				PRODUCT_NAME = Svitlo;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		F324502E0B2C4F32756F3E2F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = BC49CVRKN2;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6049D877D0B02F6DC542D9F5 /* Build configuration list for PBXNativeTarget "Svitlo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0125C7D5A090E1851962F488 /* Debug */,
+				B77AD0A9E38C69C23D863199 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		808BE4555AD75BD12A89724B /* Build configuration list for PBXNativeTarget "SvitloWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				938EA2648627CCBDC85F10DE /* Debug */,
+				29DAF7B3E99A67BC436E8899 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BB167FE96F5C18001889675B /* Build configuration list for PBXProject "Svitlo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				74ADA7DF6ACF619FEA05B349 /* Debug */,
+				F324502E0B2C4F32756F3E2F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		AA2ADC2ADD9B36BE3A94BA50 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.11.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BB9C828A23FBA86A962F0A70 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA2ADC2ADD9B36BE3A94BA50 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A86595FDCE011EDF11F24F02 /* Project object */;
+}

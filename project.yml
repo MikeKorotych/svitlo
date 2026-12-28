@@ -1,0 +1,90 @@
+name: Svitlo
+options:
+  bundleIdPrefix: ua.korotych
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  developmentLanguage: uk
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.11.1
+settings:
+  base:
+    # Збираєте для себе? Впишіть свій Team ID: із нього починається й назва групи застосунку та віджета.
+    DEVELOPMENT_TEAM: BC49CVRKN2
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.1"
+    CURRENT_PROJECT_VERSION: "3"
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  Svitlo:
+    type: application
+    platform: macOS
+    sources: [App, Shared]
+    dependencies:
+      - target: SvitloWidgetExtension
+      - package: Sparkle
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Світло
+        CFBundleName: Світло
+        # Інтерфейс лише український: так і системні написи (меню, вікно налаштувань) будуть українською.
+        CFBundleLocalizations: [uk]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.utilities
+        # Програма живе в рядку меню. Значок у Dock з’являється, поки відкрите вікно.
+        LSUIElement: true
+        SvitloAppGroup: $(DEVELOPMENT_TEAM).ua.korotych.svitlo.shared
+        SUFeedURL: https://github.com/MikeKorotych/svitlo/releases/latest/download/appcast.xml
+        SUPublicEDKey: d2bJ2ywC46zbBW0OXlBXaZVmezScIViOMEzckPeySGk=
+        SUEnableAutomaticChecks: false
+        SUVerifyUpdateBeforeExtraction: true
+        SURequireSignedFeed: true
+        SURequireFeedBundleIdentifier: true
+        # Програма в пісочниці, тож нову версію ставить служба Sparkle.
+        SUEnableInstallerLauncherService: true
+        NSHumanReadableCopyright: "Незалежний застосунок. Графіки — від операторів систем розподілу."
+    entitlements:
+      path: App/Svitlo.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups:
+          - $(DEVELOPMENT_TEAM).ua.korotych.svitlo.shared
+        com.apple.security.temporary-exception.mach-lookup.global-name:
+          - ua.korotych.svitlo-spks
+          - ua.korotych.svitlo-spki
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ua.korotych.svitlo
+        PRODUCT_NAME: Svitlo
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  SvitloWidgetExtension:
+    type: app-extension
+    platform: macOS
+    sources: [Widget, Shared]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Світло
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SvitloAppGroup: $(DEVELOPMENT_TEAM).ua.korotych.svitlo.shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/SvitloWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups:
+          - $(DEVELOPMENT_TEAM).ua.korotych.svitlo.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ua.korotych.svitlo.widget
+        PRODUCT_NAME: SvitloWidgetExtension
