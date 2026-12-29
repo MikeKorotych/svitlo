@@ -218,6 +218,8 @@ import Foundation
         let yasno = await refreshed("kyiv", ScheduleStore(), [city[0]: answer(0..<0, "2026-11-19T06:00:00+02:00")])
         let foreign = await refreshed("kyiv", yasno, [city[1]: answer(20..<30, "19.11.2026 12:00")])
         check(foreign.days == yasno.days && foreign.sourceName == "yasno.ua", "запасне для Києва рахує інакше й дня YASNO не затирає")
+        let lagging = await refreshed("poltava", own, [poltava[1]: answer(20..<23, "18.11.2026 22:00")])
+        check(foreign.lastAttemptFailed && lagging.lastAttemptFailed && lagging.days == own.days, "запасне, що рахує інакше або відстало, не вдає, що графік перевірено")
         let only = await refreshed("kyiv", ScheduleStore(), [city[1]: answer(20..<30, "19.11.2026 12:00")])
         let later = await refreshed("kyiv", only, [city[1]: answer(20..<32, "19.11.2026 13:00")])
         check(only.sourceName == "outage-data-ua (GitHub)" && later.days["2026-11-19"]?.queues["1.2"]?[31] == .off, "лише запасне: воно ж і оновлює свій графік")

@@ -123,7 +123,10 @@ enum SharedStore {
                 if replaces(day, store.days[day.date], from: source, in: region) { store.days[day.date] = day }
             }
             // На екрані міг лишитися сьогоднішній графік з основного джерела: тоді й назва його.
-            if store.days[today].map({ $0.source == source.label }) ?? true { (store.sourceName, store.sourceUpdated) = (source.label, answer.updated) }
+            let shown = store.days[today], isOwn = shown.map { $0.source == source.label } ?? true
+            if isOwn { (store.sourceName, store.sourceUpdated) = (source.label, answer.updated) }
+            // І якщо запасне його не підтверджує, то й не перевірено.
+            guard isOwn || source == region.sources.first || confirms(answer, shown, in: region) else { continue }
             store.fetchedAt = now
             store.lastAttemptFailed = false
             break
@@ -137,6 +140,12 @@ enum SharedStore {
         guard let old, let known = old.source, known != source.label, source != region.sources.first else { return true }
         guard region.isMirrored, let theirs = Fmt.stamp(new.published), let ours = Fmt.stamp(old.published) else { return false }
         return theirs > ours
+    }
+
+    /// Запасне переказує той самий графік, що й на екрані. Якщо воно рахує інакше або відстало, то нічого про нього не каже.
+    private static func confirms(_ answer: SourceFetcher.Answer, _ shown: DaySchedule?, in region: Region) -> Bool {
+        guard region.isMirrored, let shown, let stamp = Fmt.stamp(shown.published) else { return false }
+        return answer.days.contains { $0.date == shown.date && Fmt.stamp($0.published) == stamp }
     }
 
     /// Для віджета: мережа лише якщо кеш старший за `maxAge`.

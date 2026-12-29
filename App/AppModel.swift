@@ -78,10 +78,7 @@ final class AppModel: ObservableObject {
         self.settings = settings
         Brand.theme = WidgetTheme.resolve(settings)
         self.selection = places.first?.id
-        for id in Set(places.map(\.regionId)) {
-            stores[id] = SharedStore.loadCache(id)
-            told[id] = SharedStore.loadTold(id)
-        }
+        for id in Set(places.map(\.regionId)) { told[id] = SharedStore.loadTold(id) }
 
         // Дозвіл міг змінитися в Системних параметрах — перевіряємо щоразу, коли повертаємось у застосунок.
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
@@ -185,6 +182,8 @@ final class AppModel: ObservableObject {
             watches[id] = nil
         }
         for region in regions where watches[region.id] == nil {
+            // Збережений графік видно одразу, ще до відповіді джерела.
+            if stores[region.id] == nil { stores[region.id] = SharedStore.loadCache(region.id) }
             watches[region.id] = Task {
                 var misses = 0
                 while !Task.isCancelled {
@@ -220,14 +219,16 @@ final class AppModel: ObservableObject {
         guard regions.contains(region) else { return } // місце видалили, поки відповідь їхала
         var store = store
         let old = stores[region.id], hasAnswer = !store.lastAttemptFailed
-        if hasAnswer { SharedStore.saveCache(store, region.id) }
+        // Запасне джерело може додати завтрашній графік і тоді, коли сьогоднішнього не підтверджує.
+        let hasDays = hasAnswer || store.days != old?.days
+        if hasDays { SharedStore.saveCache(store, region.id) }
         // Одна невдача ще не новина: за пів хвилини буде наступна спроба.
         if !hasAnswer, !asked.contains(region.id), let last = store.fetchedAt, Date().timeIntervalSince(last) < 5 * 60 { store.lastAttemptFailed = false }
         let isNews = store.unstamped != old?.unstamped
         if isNews || !seenWindows.isEmpty { objectWillChange.send() }
         stores[region.id] = store
 
-        if hasAnswer { await tell(store.days, region) }
+        if hasDays { await tell(store.days, region) }
         // Без новин віджети й нагадування освіжаємо зрідка: щоб віджет знав час перевірки, а нагадування встигали за бюджетом.
         if isNews || Date().timeIntervalSince(lastSweep) > 20 * 60 {
             lastSweep = Date()
