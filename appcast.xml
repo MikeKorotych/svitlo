@@ -5,21 +5,20 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Світло</title>
     <sparkle:bundleIdentifier>ua.korotych.svitlo</sparkle:bundleIdentifier>
     <item>
-      <title>Світло 1.1</title>
-      <pubDate>Mon, 28 Dec 2026 22:23:16 +0000</pubDate>
-      <sparkle:version>3</sparkle:version>
-      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <title>Світло 1.1.1</title>
+      <pubDate>Tue, 29 Dec 2026 01:12:52 +0000</pubDate>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text"><![CDATA[Перша відкрита версія «Світла».
+      <description sparkle:format="plain-text"><![CDATA[«Світло» майже не навантажує Mac.
 
-- «Світло» тепер живе в рядку меню: запускається разом із Mac і не займає місця в Dock, поки вікно закрите.
-- Нові версії приходять самі. Коли вийде наступна, у панелі з’явиться картка, і вистачить натиснути «Оновити».
-- Під час першого запуску програма питає вашу область і чергу, а не показує чужу.
-- Код відкрито: кнопка GitHub є в панелі й у налаштуваннях.]]></description>
-      <enclosure url="https://github.com/MikeKorotych/svitlo/releases/download/v1.1/Svitlo-1.1.dmg" type="application/octet-stream" sparkle:edSignature="dChNJdxzxGXNTXiuMF7yQKY3a1jWO7MtGa/17wbN/3aU7DGQjGhXfiwa5+MKtV2s/10BX6V64IHW1NBG5fg9CQ==" length="6410747"></enclosure>
+- Поки вікно закрите або сховане за іншими, програма бере процесора в понад 10 разів менше.
+- З відкритим вікном і посекундним відліком — у 5 разів менше.
+- Час у рядку меню міняється рівно на межі хвилини. Раніше він міг запізнюватися на пів хвилини.]]></description>
+      <enclosure url="https://github.com/MikeKorotych/svitlo/releases/download/v1.1.1/Svitlo-1.1.1.dmg" type="application/octet-stream" sparkle:edSignature="a6TJ2wSU5l7YxoSS5sKjhMK1fFwomPDTPtwmyr7vqOC7XcI38dDcyPfbf+nZOZuX4jAzyaf4Ryfh5u34V0exDw==" length="6454581"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: ywCn3+fsNKC3PXJNgy85wOitIpymAwR5FzEkNX3Lin4chi9yeJGY9lsb/IKJ7N69O9DMUMPR8mEf84FOoc/ACA==
-length: 1857
+edSignature: vTMjbPoZXO/PhQrsWuExjKzAAzAFD6PSY3Gx+Rp+nmE0mBfd6X4TX4wFzDUZc8WILgaz+FLPJYCGiQsnW7Q1BQ==
+length: 1681
 -->
