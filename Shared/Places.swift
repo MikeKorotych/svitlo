@@ -14,9 +14,12 @@ struct Place: Codable, Identifiable, Hashable, Sendable {
     var notifyOn: Bool = false
     /// За скільки хвилин до повернення світла повідомляти; nil або 0 — у момент увімкнення.
     var returnLead: Int? = nil
+    /// Повідомляти, коли графік змінять. У місць, збережених до версії 1.2, поля немає: nil означає «так».
+    var notifyChanges: Bool? = nil
 
     var region: Region? { Regions.byId(regionId) }
-    var notificationsOn: Bool { warnBefore != nil || notifyOn }
+    var tellsChanges: Bool { notifyChanges ?? true }
+    var notificationsOn: Bool { warnBefore != nil || notifyOn || tellsChanges }
 
     static let symbols = ["house.fill", "building.2.fill", "figure.2.and.child.holdinghands", "tree.fill",
                           "briefcase.fill", "heart.fill", "leaf.fill", "car.fill"]
@@ -95,6 +98,11 @@ enum SharedStore {
         write(store, "cache-\(regionId).json")
     }
 
+    // Графік, про який людина вже знає: з ним порівнюється новий. Кеш для цього не годиться, бо його оновлює й віджет.
+    static func loadTold(_ regionId: String) -> [String: DaySchedule]? { read("told-\(regionId).json", as: [String: DaySchedule].self) }
+    static func saveTold(_ days: [String: DaySchedule], _ regionId: String) { write(days, "told-\(regionId).json") }
+    static func forgetTold(_ regionId: String) { try? FileManager.default.removeItem(at: dir.appendingPathComponent("told-\(regionId).json")) }
+
     private static func legacyCache() -> ScheduleStore? {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("svitlo-schedule.json")
@@ -102,34 +110,41 @@ enum SharedStore {
         return try? JSONDecoder().decode(ScheduleStore.self, from: data)
     }
 
-    /// Оновлює графік регіону: джерела по черзі, перше валідне перемагає. Помилки не затирають кеш.
-    static func refresh(_ region: Region, now: Date = Date()) async -> ScheduleStore {
-        var store = loadCache(region.id)
-        var ok = false
+    /// Оновлює графік регіону: джерела по черзі, перше, що відповіло, перемагає. Невдача не затирає того, що вже відомо.
+    static func refresh(_ region: Region, from cached: ScheduleStore, now: Date = Date(),
+                        fetch: (Source, Date) async throws -> SourceFetcher.Answer = SourceFetcher.fetch) async -> ScheduleStore {
+        var store = cached
+        store.lastAttemptFailed = true
+        let today = Kyiv.key(now), yesterday = Kyiv.key(Kyiv.calendar.date(byAdding: .day, value: -1, to: Kyiv.startOfDay(now))!)
         for source in region.sources {
-            do {
-                let r = try await SourceFetcher.fetch(source, now: now)
-                for d in r.days { store.days[d.date] = d }
-                store.sourceName = source.label
-                store.sourceUpdated = r.updated
-                store.fetchedAt = now
-                ok = true
-                break
-            } catch {
-                continue
+            guard let answer = try? await fetch(source, now) else { continue }
+            for var day in answer.days {
+                day.source = source.label
+                if replaces(day, store.days[day.date], from: source, in: region) { store.days[day.date] = day }
             }
+            // На екрані міг лишитися сьогоднішній графік з основного джерела: тоді й назва його.
+            if store.days[today].map({ $0.source == source.label }) ?? true { (store.sourceName, store.sourceUpdated) = (source.label, answer.updated) }
+            store.fetchedAt = now
+            store.lastAttemptFailed = false
+            break
         }
-        store.lastAttemptFailed = !ok
-        let yesterday = Kyiv.key(Kyiv.calendar.date(byAdding: .day, value: -1, to: Kyiv.startOfDay(now))!)
         store.days = store.days.filter { $0.key >= yesterday }
-        saveCache(store, region.id)
         return store
+    }
+
+    /// Поки основне джерело мовчить, запасне не затирає його днів, хіба що має новіший графік. Інакше кожен збій виглядав би як зміна.
+    private static func replaces(_ new: DaySchedule, _ old: DaySchedule?, from source: Source, in region: Region) -> Bool {
+        guard let old, let known = old.source, known != source.label, source != region.sources.first else { return true }
+        guard region.isMirrored, let theirs = Fmt.stamp(new.published), let ours = Fmt.stamp(old.published) else { return false }
+        return theirs > ours
     }
 
     /// Для віджета: мережа лише якщо кеш старший за `maxAge`.
     static func refreshIfStale(_ region: Region, now: Date = Date(), maxAge: TimeInterval = 10 * 60) async -> ScheduleStore {
         let cached = loadCache(region.id)
         if let f = cached.fetchedAt, now.timeIntervalSince(f) < maxAge, cached.days[Kyiv.key(now)] != nil { return cached }
-        return await refresh(region, now: now)
+        let store = await refresh(region, from: cached, now: now)
+        saveCache(store, region.id)
+        return store
     }
 }

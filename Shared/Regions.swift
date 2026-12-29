@@ -26,6 +26,10 @@ struct Region: Identifiable, Hashable, Sendable {
     let sources: [Source]
     let groupCount: Int   // 12 (1.1…6.2) або 60 (Київ: 1.1…60.1)
 
+    /// Запасне джерело переписує сторінку основного, тож пізніша позначка в нього — справді новіший графік.
+    /// Запасне для Києва рахує черги по-своєму, і порівнювати їх не можна.
+    var isMirrored: Bool { sources.first == .poe }
+
     /// Черги до першого завантаження; після нього — реальні ключі з кешу.
     var defaultQueues: [String] {
         groupCount == 60 ? (1...60).map { "\($0).1" } : allQueues
@@ -72,33 +76,68 @@ func queueSort(_ a: String, _ b: String) -> Bool {
 // MARK: - Завантаження
 
 enum SourceFetcher {
-    static func get(_ url: URL) async throws -> Data {
-        var req = URLRequest(url: url, timeoutInterval: 20)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        if let http = resp as? HTTPURLResponse, http.statusCode != 200 { throw URLError(.badServerResponse) }
+    /// Дні, які джерело знає зараз. Порожній список — теж відповідь: графіка немає.
+    typealias Answer = (days: [DaySchedule], updated: String?)
+
+    /// Відповіді щохвилини нові, тож диску вони не потрібні.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
+
+    static func data(for request: URLRequest) async throws -> Data {
+        let (data, response) = try await session.data(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw URLError(.badServerResponse) }
         return data
     }
 
-    /// Дні (сьогодні/завтра), які джерело знає зараз. Порожній масив — валідна відповідь без графіка.
-    static func fetch(_ source: Source, now: Date) async throws -> (days: [DaySchedule], updated: String?) {
+    static func get(_ url: URL) async throws -> Data { try await data(for: URLRequest(url: url, timeoutInterval: 20)) }
+
+    /// Сьогоднішній і завтрашній графіки з одного джерела.
+    static func fetch(_ source: Source, now: Date) async throws -> Answer {
         let today = Kyiv.startOfDay(now)
         let tomorrow = Kyiv.calendar.date(byAdding: .day, value: 1, to: today)!
-        let wanted: Set<String> = [Kyiv.key(today), Kyiv.key(tomorrow)]
+        var days: [DaySchedule]
+        let updated: String?
         switch source {
         case .poe:
-            async let t = ScheduleService.fetchPoeDay(today)
-            async let n = ScheduleService.fetchPoeDay(tomorrow)
-            let (dt, dn) = try await (t, n)
-            let days = [dt, dn].compactMap { $0 }
-            return (days, days.first { $0.date == Kyiv.key(today) }?.published)
-        case .dtek(let s):
-            let days = try DtekJSON.parse(try await get(URL(string: s)!))
-            return (days.filter { wanted.contains($0.date) }, days.first?.published)
-        case .yasno(let r, let d):
-            let url = URL(string: "https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/\(r)/dsos/\(d)/planned-outages")!
-            let days = try YasnoJSON.parse(try await get(url))
-            return (days.filter { wanted.contains($0.date) }, days.compactMap(\.published).first.map(Fmt.isoStamp))
+            days = try await ScheduleService.fetchPoe(today)
+            // Увечері завтрашня таблиця приходить разом із сьогоднішньою, але буває й окремо.
+            if !days.contains(where: { $0.date == Kyiv.key(tomorrow) }) { days += (try? await ScheduleService.fetchPoe(tomorrow)) ?? [] }
+            updated = days.first { $0.date == Kyiv.key(today) }?.published
+        case .dtek(let url):
+            days = try await GitHubFiles.shared.days(URL(string: url)!)
+            updated = days.first?.published
+        case .yasno(let region, let dso):
+            let url = URL(string: "https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/\(region)/dsos/\(dso)/planned-outages")!
+            // Перший запит без cookie YASNO відхиляє, другий уже проходить.
+            do { days = try YasnoJSON.parse(await get(url)) } catch let e as URLError where e.code == .badServerResponse { days = try YasnoJSON.parse(await get(url)) }
+            updated = days.first?.published.map(Fmt.isoStamp)
         }
+        return (days.filter { [Kyiv.key(today), Kyiv.key(tomorrow)].contains($0.date) }, updated)
+    }
+}
+
+/// Набори на GitHub. Файл гілки GitHub віддає з кешу віком до п’яти хвилин, а файл коміту — одразу.
+/// Тому питаємо номер останнього коміту (пів кілобайта) й качаємо файл, лише коли коміт новий.
+private actor GitHubFiles {
+    static let shared = GitHubFiles()
+    private var known: [URL: (commit: String, days: [DaySchedule])] = [:]
+
+    func days(_ url: URL) async throws -> [DaySchedule] {
+        let path = url.pathComponents // «/», власник, набір, «main», …
+        let refs = URL(string: "https://github.com/\(path[1])/\(path[2])/info/refs?service=git-upload-pack")!
+        let heads = (try? await SourceFetcher.get(refs)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        guard let commit = heads.range(of: "[0-9a-f]{40}(?= HEAD)", options: .regularExpression).map({ String(heads[$0]) }) else {
+            return try DtekJSON.parse(await SourceFetcher.get(url))
+        }
+        if let known = known[url], known.commit == commit { return known.days }
+        let fresh = URL(string: url.absoluteString.replacingOccurrences(of: "/main/", with: "/\(commit)/"))!
+        // Щойно зробленого коміту сервер файлів може ще не знати.
+        guard let data = try? await SourceFetcher.get(fresh) else { return try DtekJSON.parse(await SourceFetcher.get(url)) }
+        let days = try DtekJSON.parse(data)
+        known[url] = (commit, days)
+        return days
     }
 }

@@ -289,12 +289,12 @@ struct HeroStats: View {
         if status.todaySlots != nil {
             let o = status.todayOutages
             out.append(HeroStat(symbol: "sun.max.fill", tint: Palette.amber, label: "Сьогодні без світла",
-                                value: o.isEmpty ? "0 год" : DayText.total(o), detail: o.isEmpty ? "відключень немає" : DayText.outages(o.count)))
+                                value: o.isEmpty ? "0 год" : Fmt.total(o), detail: o.isEmpty ? "відключень немає" : Fmt.outages(o.count)))
         }
         if status.tomorrowSlots != nil {
             let o = status.tomorrowOutages
             out.append(HeroStat(symbol: "sunrise.fill", tint: Palette.amber, label: "Завтра без світла",
-                                value: o.isEmpty ? "0 год" : DayText.total(o), detail: o.isEmpty ? "відключень немає" : DayText.outages(o.count)))
+                                value: o.isEmpty ? "0 год" : Fmt.total(o), detail: o.isEmpty ? "відключень немає" : Fmt.outages(o.count)))
         } else {
             out.append(HeroStat(symbol: "sunrise.fill", tint: .white.opacity(0.5), label: "Завтра", value: "Ще немає", detail: "графік не опубліковано"))
         }
@@ -388,7 +388,7 @@ struct DayCard: View {
             HStack(spacing: 5) {
                 Image(systemName: "bolt.slash.fill").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                 Text("без світла").foregroundStyle(.secondary)
-                Text(DayText.total(outages)).fontWeight(.semibold).monospacedDigit()
+                Text(Fmt.total(outages)).fontWeight(.semibold).monospacedDigit()
             }
             .font(.callout)
         }
@@ -404,7 +404,7 @@ struct DayCard: View {
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Графік на завтра ще не опубліковано")
-                    Text("Зазвичай він зʼявляється ввечері. Застосунок перевіряє джерело кожні 20 хвилин.")
+                    Text("Зазвичай він зʼявляється ввечері. Застосунок перевіряє джерело щохвилини.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -731,6 +731,11 @@ struct NotificationControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            SettingRow(symbol: "calendar.badge.exclamationmark", color: Palette.amber, title: "Повідомляти, коли змінять графік",
+                       subtitle: "Щойно відключення перенесуть, додадуть чи скасують") {
+                Toggle("", isOn: Binding(get: { place.tellsChanges }, set: { place.notifyChanges = $0 })).labelsHidden().toggleStyle(.switch).tint(Brand.toggle(brandTheme))
+            }
+            Divider().padding(.leading, 38)
             SettingRow(symbol: "bell.badge.fill", color: Palette.off, title: "Попереджати про вимкнення",
                        subtitle: "Нагадування перед початком відключення") {
                 Toggle("", isOn: warnOn).labelsHidden().toggleStyle(.switch).tint(Brand.toggle(brandTheme))
@@ -759,7 +764,7 @@ struct NotificationControls: View {
                 .fixedSize()
                 .padding(.leading, 38)
             }
-            Footnote("Нагадування ставляться наперед за опублікованим графіком, тож спрацюють і без інтернету. Якщо графік змінять, застосунок їх переставить.")
+            Footnote("Графік перевіряється щохвилини. Нагадування ставляться наперед, тож спрацюють і без інтернету, а якщо графік змінять, застосунок їх переставить.")
             if place.notificationsOn && permission != true {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.maybe)

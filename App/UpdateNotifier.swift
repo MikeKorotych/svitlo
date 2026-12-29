@@ -1,20 +1,22 @@
 import AppKit
 import UserNotifications
 
-/// Сповіщення про нову версію. Дозволу на сповіщення заради нього не просимо: він потрібен нагадуванням про світло,
-/// а про оновлення й так скажуть картка в панелі та крапка в рядку меню.
+/// Сповіщення про нову версію й клацання по будь-якому сповіщенню. Дозволу заради оновлень не просимо: він потрібен новинам про світло,
+/// а про нову версію й так скажуть картка в панелі та крапка в рядку меню.
 @MainActor
 final class UpdateNotifier: NSObject {
     static let id = "update"
 
+    enum Subject { case release, place(UUID) }
+
     /// Що робить клацання по сповіщенню. Воно може й запустити програму; тоді чекає, поки буде що робити.
-    var openPanel: (() -> Void)? {
+    var open: ((Subject) -> Void)? {
         didSet {
-            if isClicked { openPanel?() }
-            isClicked = false
+            if let clicked { open?(clicked) }
+            clicked = nil
         }
     }
-    private var isClicked = false
+    private var clicked: Subject?
 
     override init() {
         super.init()
@@ -36,7 +38,9 @@ extension UpdateNotifier: @preconcurrency UNUserNotificationCenterDelegate {
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier, response.notification.request.identifier == Self.id else { return }
-        if let openPanel { openPanel() } else { isClicked = true }
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        let request = response.notification.request
+        guard let subject = request.identifier == Self.id ? .release : UUID(uuidString: request.content.threadIdentifier).map(Subject.place) else { return }
+        if let open { open(subject) } else { clicked = subject }
     }
 }

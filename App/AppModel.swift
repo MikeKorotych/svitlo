@@ -1,5 +1,7 @@
 import AppKit
 import Combine
+import Network
+import OSLog
 import ServiceManagement
 import SwiftUI
 import WidgetKit
@@ -10,12 +12,13 @@ final class MenuBarClock: ObservableObject {
     @Published fileprivate(set) var now = Date()
 }
 
-/// Стан застосунку: місця, налаштування, кеші регіонів, фонове оновлення й сповіщення.
+/// Стан застосунку: місця, налаштування, графіки регіонів, стеження за їхніми змінами й сповіщення.
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var places: [Place]
     @Published var settings: AppSettings { didSet { settingsChanged(oldValue) } }
-    @Published private(set) var stores: [String: ScheduleStore] = [:]
+    /// Про нові графіки оголошує `keep`: щохвилинна перевірка без новин не має нічого перемальовувати.
+    private(set) var stores: [String: ScheduleStore] = [:]
     /// Час, за яким малюються вікна й панель. Іде, лише поки хоч щось із них видно.
     @Published private(set) var now = Date()
     @Published private(set) var refreshing = false
@@ -34,7 +37,14 @@ final class AppModel: ObservableObject {
     private var ticks: [AnyCancellable] = []
     private var clock: Timer?
     private var seenWindows: Set<ObjectIdentifier> = []
-    private var lastRefresh = Date.distantPast
+
+    /// Регіон → цикл, що питає його джерело, перевірка, що триває зараз, і графік, про який людина вже знає.
+    private var watches: [String: Task<Void, Never>] = [:]
+    private var checks: [String: Task<Bool, Never>] = [:]
+    private var told: [String: [String: DaySchedule]] = [:]
+    private var lastSweep = Date.distantPast
+    private let network = NWPathMonitor()
+    private var isOnline = true
 
     init() {
         updater = Updater(notifier: notifier)
@@ -65,34 +75,47 @@ final class AppModel: ObservableObject {
         self.settings = settings
         Brand.theme = WidgetTheme.resolve(settings)
         self.selection = places.first?.id
-        for id in Set(places.map(\.regionId)) { stores[id] = SharedStore.loadCache(id) }
+        for id in Set(places.map(\.regionId)) {
+            stores[id] = SharedStore.loadCache(id)
+            told[id] = SharedStore.loadTold(id)
+        }
 
         // Дозвіл міг змінитися в Системних параметрах — перевіряємо щоразу, коли повертаємось у застосунок.
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in Task { await self?.refreshNotificationStatus() } }
             .store(in: &ticks)
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
-            .sink { [weak self] _ in Task { await self?.refreshAll() } }
+            .sink { [weak self] _ in self?.watch(again: true) }
             .store(in: &ticks)
+        // Мережа повертається разом зі світлом: саме тоді графік цікавить найбільше.
+        network.pathUpdateHandler = { [weak self] path in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let wasOnline = self.isOnline
+                self.isOnline = path.status == .satisfied
+                if self.isOnline, !wasOnline { self.watch(again: true) }
+            }
+        }
+        network.start(queue: .main)
         // Таймер не рахує час сну й не знає, що годинник перевели.
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
             .merge(with: NotificationCenter.default.publisher(for: .NSSystemClockDidChange))
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.startClock() }
             .store(in: &ticks)
-        Task { await refreshAll(); await refreshNotificationStatus() }
+        watch()
+        Task { await refreshNotificationStatus(); await askForNotificationsOnce() }
         startClock()
         launchAtLoginOnce()
     }
 
     // MARK: Час
 
-    /// Б’є рівно щохвилини: саме тоді міняються «ще N хв» і сам стан. Тут і фонове оновлення кожні 20 хв, поки застосунок працює.
+    /// Б’є рівно щохвилини: саме тоді міняються «ще N хв» і сам стан.
     private func startClock() {
         let time = Date()
         menuBarClock.now = time
         if !seenWindows.isEmpty { now = time }
-        if time.timeIntervalSince(lastRefresh) > 19.5 * 60 { Task { await refreshAll() } }
 
         let minute = (time.timeIntervalSinceReferenceDate / 60).rounded(.down) + 1
         let next = Timer(fire: Date(timeIntervalSinceReferenceDate: minute * 60), interval: 0, repeats: false) { [weak self] _ in
@@ -136,38 +159,101 @@ final class AppModel: ObservableObject {
     /// Тема оформлення з налаштувань: вікно, рядок меню й прев’ю віджетів.
     var theme: WidgetTheme { WidgetTheme.resolve(settings) }
 
+    // MARK: Стеження за графіками
+
+    private var regions: Set<Region> { Set(places.compactMap(\.region)) }
+
+    /// Кнопка «Оновити»: питає всі джерела зараз, не чекаючи наступної хвилини.
     func refreshAll() async {
         guard !refreshing, !isDemo else { return }
         refreshing = true
-        lastRefresh = Date()
-        let regions = Set(places.map(\.regionId)).compactMap(Regions.byId)
-        await withTaskGroup(of: (String, ScheduleStore).self) { group in
-            for r in regions { group.addTask { (r.id, await SharedStore.refresh(r)) } }
-            for await (id, store) in group { stores[id] = store }
+        await withTaskGroup(of: Void.self) { group in
+            for region in regions { group.addTask { _ = await self.check(region, isAsked: true) } }
         }
-        now = Date()
         refreshing = false
-        WidgetCenter.shared.reloadAllTimelines()
-        await rescheduleNotifications()
+    }
+
+    /// Кожен регіон місць має свій цикл перевірок, що починається одразу.
+    /// - Parameter again: почати всі цикли спочатку: Mac прокинувся або повернулася мережа.
+    private func watch(again: Bool = false) {
+        let regions = regions
+        for (id, loop) in watches where again || !regions.contains(where: { $0.id == id }) {
+            loop.cancel()
+            watches[id] = nil
+        }
+        for region in regions where watches[region.id] == nil {
+            watches[region.id] = Task {
+                var misses = 0
+                while !Task.isCancelled {
+                    misses = await check(region) ? 0 : misses + 1
+                    let pause = WatchPace.pause(misses: misses)
+                    try? await Task.sleep(for: .seconds(pause), tolerance: .seconds(pause / 10))
+                }
+            }
+        }
+        // Місце можуть додати знову за місяць, і тоді старий графік не має стати «зміною».
+        for id in Set(told.keys).subtracting(regions.map(\.id)) {
+            told[id] = nil
+            SharedStore.forgetTold(id)
+        }
+    }
+
+    /// Питає джерело. Хто спитав, поки відповідь уже їде, дочекається її ж.
+    private func check(_ region: Region, isAsked: Bool = false) async -> Bool {
+        if let running = checks[region.id] { return await running.value }
+        let check = Task {
+            let store = await SharedStore.refresh(region, from: stores[region.id] ?? ScheduleStore())
+            await keep(store, region, isAsked: isAsked)
+            return !store.lastAttemptFailed
+        }
+        checks[region.id] = check
+        defer { checks[region.id] = nil }
+        return await check.value
+    }
+
+    private func keep(_ store: ScheduleStore, _ region: Region, isAsked: Bool) async {
+        guard regions.contains(region) else { return } // місце видалили, поки відповідь їхала
+        var store = store
+        let old = stores[region.id], hasAnswer = !store.lastAttemptFailed
+        if hasAnswer { SharedStore.saveCache(store, region.id) }
+        // Одна невдача ще не новина: за пів хвилини буде наступна спроба.
+        if !hasAnswer, !isAsked, let last = store.fetchedAt, Date().timeIntervalSince(last) < 5 * 60 { store.lastAttemptFailed = false }
+        let isNews = store.unstamped != old?.unstamped
+        if isNews || !seenWindows.isEmpty { objectWillChange.send() }
+        stores[region.id] = store
+
+        // Без новин віджети й нагадування освіжаємо зрідка: щоб віджет знав час перевірки, а нагадування встигали за бюджетом.
+        if isNews || Date().timeIntervalSince(lastSweep) > 20 * 60 {
+            lastSweep = Date()
+            WidgetCenter.shared.reloadAllTimelines()
+            await rescheduleNotifications()
+        }
+        if hasAnswer { await tell(store.days, region) }
+    }
+
+    /// Порівнює графік із тим, про який людина вже знає, і каже про зміни. Уперше порівнювати немає з чим.
+    private func tell(_ days: [String: DaySchedule], _ region: Region) async {
+        let known = told[region.id]
+        guard known != days else { return }
+        told[region.id] = days
+        SharedStore.saveTold(days, region.id)
+        guard let known else { return }
+        let news = ScheduleChange.news(for: places.filter { $0.regionId == region.id }, known: known, new: days, now: Date())
+        Logger().notice("Новий графік \(region.id, privacy: .public), сповіщень: \(news.count)")
+        for (place, change) in news { await NotificationPlanner.tell(change, place) }
     }
 
     // MARK: Місця
 
     func save(_ place: Place) {
-        let regionChanged = places.first { $0.id == place.id }?.regionId != place.regionId
         if let i = places.firstIndex(where: { $0.id == place.id }) { places[i] = place } else { places.append(place) }
         selection = place.id
         guard !isDemo else { return }
         SharedStore.savePlaces(places)
         WidgetCenter.shared.reloadAllTimelines()
         if place.notificationsOn { Task { await requestNotificationPermission() } }
-        Task {
-            if regionChanged || stores[place.regionId] == nil, let r = place.region {
-                stores[r.id] = await SharedStore.refresh(r)
-                WidgetCenter.shared.reloadAllTimelines()
-            }
-            await rescheduleNotifications()
-        }
+        watch()
+        Task { await rescheduleNotifications() }
     }
 
     func delete(_ place: Place) {
@@ -176,6 +262,7 @@ final class AppModel: ObservableObject {
         guard !isDemo else { return }
         SharedStore.savePlaces(places)
         WidgetCenter.shared.reloadAllTimelines()
+        watch()
         Task { await rescheduleNotifications() }
     }
 
@@ -215,6 +302,14 @@ final class AppModel: ObservableObject {
         guard !isDemo else { return }
         if notificationsAllowed != true { _ = await NotificationPlanner.requestAuthorization() }
         await refreshNotificationStatus()
+    }
+
+    /// До версії 1.2 про зміну графіка програма не казала, тож у тих, хто нагадувань не вмикав, дозволу могла й не просити. Питаємо раз.
+    private func askForNotificationsOnce() async {
+        let key = "didAskForNotifications", defaults = UserDefaults.standard
+        guard notificationsAllowed == nil, places.contains(where: \.notificationsOn), !defaults.bool(forKey: key) else { return }
+        defaults.set(true, forKey: key)
+        await requestNotificationPermission()
     }
 
     func refreshNotificationStatus() async {

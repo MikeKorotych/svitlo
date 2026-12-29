@@ -2,10 +2,13 @@ import Foundation
 
 // Запуск: ./Tests/run-parser-check.sh
 @main struct ParserCheck {
-    static func main() throws {
+    static func main() async throws {
         let dir = URL(fileURLWithPath: CommandLine.arguments[1])
         var failures = 0
         func check(_ cond: Bool, _ msg: String) { if !cond { failures += 1; print("FAIL:", msg) } else { print("ok:", msg) } }
+        func at(_ day: Int, _ hour: Int, _ minute: Int, month: Int = 11) -> Date {
+            Kyiv.calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+        }
 
         let html = try String(contentsOf: dir.appendingPathComponent("2026-11-19.html"), encoding: .utf8)
         let day = try ScheduleParser.parse(html: html, dateKey: "2026-11-19")!
@@ -127,7 +130,7 @@ import Foundation
         check(plan.contains { Kyiv.hm($0.fire) == "22:00" && $0.body.contains("між 22:00 і 22:30") }, "«світло має повернутися» о 22:00")
         check(plan.count == 2, "після 22:30 даних немає — більше нагадувань не вигадуємо")
         check(NotificationPlanner.plan(places: [Place(name: "Батьки", regionId: "poltava", queue: "1.2")], stores: ["poltava": store], now: t).isEmpty,
-              "без увімкнених сповіщень — порожньо")
+              "без увімкнених нагадувань — порожньо")
 
         // --- Налаштування: файл попередньої версії читається, нові поля мають типові значення.
         func settings(_ json: String) -> AppSettings? { try? JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)) }
@@ -157,6 +160,133 @@ import Foundation
         let plan2 = NotificationPlanner.plan(places: [home2], stores: ["poltava": store], now: t)
         check(plan2.count == 1 && Kyiv.hm(plan2[0].fire) == "21:45" && plan2[0].title == "Дім: світло повернеться о 22:00",
               "повернення світла: нагадування за 15 хв (\(plan2.map { Kyiv.hm($0.fire) }))")
+
+        // --- Вечірня відповідь обленерго: дві таблиці, кожна зі своєю датою.
+        let evening = try String(contentsOf: dir.appendingPathComponent("2026-12-15-two-days.html"), encoding: .utf8)
+        let both = try ScheduleParser.parseAll(html: evening, requested: "2026-12-15")
+        check(both.map(\.date) == ["2026-12-15", "2026-12-16"] && both.map(\.published) == ["15 грудня 2026 21:45", "15 грудня 2026 20:55"],
+              "дві таблиці: дати й позначки часу (\(both.map { "\($0.date) \($0.published ?? "")" }))")
+        check(both.allSatisfy { $0.queues.count == 12 } && both[0].queues["1.2"] != both[1].queues["1.2"], "дві таблиці: черги різних діб не змішалися")
+        check((try? ScheduleParser.parseAll(html: evening.replacingOccurrences(of: "16 грудня 2026 року", with: "15 грудня 2026 року"), requested: "2026-12-15")) == nil
+              && (try? ScheduleParser.parseAll(html: evening, requested: "2026-12-17")) == nil, "дві таблиці однієї дати або не та дата — відмова")
+        check(try ScheduleParser.parseAll(html: html, requested: "2026-11-19") == [day] && ScheduleParser.parseAll(html: "", requested: "x").isEmpty, "одна таблиця й порожня відповідь")
+
+        // --- Позначки часу трьох джерел.
+        let five = at(29, 5, 4, month: 12)
+        check(Fmt.stamp("29 грудня 2026 05:04") == five && Fmt.stamp("29.12.2026 05:04") == five && Fmt.stamp("2026-12-29T03:04:00+00:00") == five
+              && Fmt.stamp("колись") == nil && Fmt.stamp(nil) == nil, "позначки часу обленерго, наборів і YASNO")
+
+        // --- YASNO: екстрені відключення. Порожні слоти не означають «світло весь день».
+        let emergency = try YasnoJSON.parse(Data(#"{"1.1":{"today":{"slots":[],"date":"2026-11-19T00:00:00+02:00","status":"EmergencyShutdowns"},"tomorrow":{"slots":[],"date":"2026-11-20T00:00:00+02:00","status":"WaitingForSchedule"}},"2.1":{"today":{"slots":[],"date":"2026-11-19T00:00:00+02:00","status":"ScheduleApplies"}}}"#.utf8))
+        var kyivStore = ScheduleStore()
+        kyivStore.days["2026-11-19"] = emergency.first
+        let stopped = kyivStore.status(queue: "1.1", at: t, switchingAsOn: false), usual = kyivStore.status(queue: "2.1", at: t, switchingAsOn: false)
+        check(emergency.count == 1 && stopped.current == nil && stopped.isEmergency && stopped.todayNote == DaySchedule.emergencyNote, "екстрені відключення: графік не діє")
+        check(usual.current?.state == .on && !usual.isEmergency, "група, для якої графік діє, показана за графіком")
+
+        // --- Набір OE_OUTAGE_DATA: година «пів години без світла, далі перемикання» серед світла.
+        func hour(_ i: Int, _ value: String, next: String = "yes") throws -> [SlotState]? {
+            let hours = (1...24).map { "\"\($0)\":\"\($0 == i ? value : $0 == i + 1 ? next : "yes")\"" }.joined(separator: ",")
+            let row = try DtekJSON.parse(Data("{\"fact\":{\"data\":{\"1798495200\":{\"GPV1.2\":{\(hours)}}}}}".utf8)).first?.queues["1.2"]
+            return row.map { Array($0[(2 * i - 2)..<(2 * i)]) }
+        }
+        check(try hour(8, "msecond") == [.off, .maybe] && hour(8, "msecond", next: "mfirst") == [.on, .maybe] && hour(8, "second") == [.on, .off],
+              "самотнє перемикання буває лише після відключення")
+
+        // --- Джерело мовчить: запасне не вдає, що графік змінили.
+        func answer(_ off: Range<Int>, _ stamp: String) -> DaySchedule {
+            DaySchedule(date: "2026-11-19", queues: ["1.2": (0..<48).map { off.contains($0) ? .off : .on }], note: "", published: stamp)
+        }
+        func refreshed(_ region: String, _ store: ScheduleStore, _ answers: [Source: DaySchedule]) async -> ScheduleStore {
+            await SharedStore.refresh(Regions.byId(region)!, from: store, now: t) { source, _ in
+                guard let day = answers[source] else { throw URLError(.timedOut) }
+                return ([day], day.published)
+            }
+        }
+        let poltava = Regions.byId("poltava")!.sources, city = Regions.byId("kyiv")!.sources
+        let own = await refreshed("poltava", ScheduleStore(), [poltava[0]: answer(20..<24, "19 листопада 2026 06:03")])
+        check(own.sourceName == "poe.pl.ua" && own.days["2026-11-19"]?.source == "poe.pl.ua" && !own.lastAttemptFailed, "основне джерело відповіло")
+        let copy = await refreshed("poltava", own, [poltava[1]: answer(20..<23, "19.11.2026 06:03")])
+        check(copy.days == own.days && copy.sourceName == "poe.pl.ua" && copy.fetchedAt == t, "копія з тією самою позначкою часу графіка не міняє")
+        let newer = await refreshed("poltava", own, [poltava[1]: answer(20..<23, "19.11.2026 09:00")])
+        check(newer.days["2026-11-19"]?.queues["1.2"]?[23] == .on && newer.sourceName == "OE_OUTAGE_DATA (GitHub)", "новіша копія міняє")
+        let back = await refreshed("poltava", newer, [poltava[0]: answer(20..<24, "19 листопада 2026 09:00")])
+        check(back.sourceName == "poe.pl.ua" && back.days["2026-11-19"]?.queues["1.2"]?[23] == .off, "основне джерело повернулося — графік знову його")
+        check(ScheduleChange.find(queue: "1.2", known: newer.days, new: back.days, now: dayStart).isEmpty, "та сама позначка з іншого джерела — тиша")
+        let yasno = await refreshed("kyiv", ScheduleStore(), [city[0]: answer(0..<0, "2026-11-19T06:00:00+02:00")])
+        let foreign = await refreshed("kyiv", yasno, [city[1]: answer(20..<30, "19.11.2026 12:00")])
+        check(foreign.days == yasno.days && foreign.sourceName == "yasno.ua", "запасне для Києва рахує інакше й дня YASNO не затирає")
+        let only = await refreshed("kyiv", ScheduleStore(), [city[1]: answer(20..<30, "19.11.2026 12:00")])
+        let later = await refreshed("kyiv", only, [city[1]: answer(20..<32, "19.11.2026 13:00")])
+        check(only.sourceName == "outage-data-ua (GitHub)" && later.days["2026-11-19"]?.queues["1.2"]?[31] == .off, "лише запасне: воно ж і оновлює свій графік")
+        let silent = await refreshed("poltava", own, [:])
+        var repeated = own
+        (repeated.fetchedAt, repeated.sourceUpdated) = (t.addingTimeInterval(60), "19 листопада 2026 09:00")
+        repeated.days["2026-11-19"]?.published = "19 листопада 2026 09:00"
+        check(repeated.unstamped == own.unstamped && newer.unstamped != own.unstamped, "сама лише нова позначка часу — не новина")
+        check(silent.lastAttemptFailed && silent.days == own.days && silent.fetchedAt == own.fetchedAt, "усі мовчать: графік і час перевірки ті самі")
+
+        // --- Місця, збережені версією 1.1.1: без нового поля вони читаються, а про зміни програма каже.
+        let saved = try JSONDecoder().decode([Place].self, from: Data(#"[{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","name":"Дім","symbol":"house.fill","regionId":"poltava","queue":"1.2","warnBefore":15,"notifyOn":true}]"#.utf8))
+        check(saved.first?.warnBefore == 15 && saved.first?.tellsChanges == true, "places.json від 1.1.1 читається")
+        check((try? JSONDecoder().decode(ScheduleStore.self, from: Data(#"{"days":{"2026-11-19":{"date":"2026-11-19","queues":{"1.2":[1,2,3]},"note":""}},"lastAttemptFailed":false}"#.utf8)))?.days.count == 1, "кеш від 1.1.1 читається")
+
+        // --- Зміни графіка: ті самі приклади, що й у мобільному «Світлі».
+        typealias Days = [String: DaySchedule]
+        func changes(_ known: Days, _ new: Days, _ queue: String = "1.2", at now: Date? = nil) -> [ScheduleChange] { ScheduleChange.find(queue: queue, known: known, new: new, now: now ?? t) }
+        func with(_ slots: [Int: SlotState]) -> Days {
+            var changed = day
+            for (i, state) in slots { changed.queues["1.2"]![i] = state }
+            return [day.date: changed]
+        }
+        let known: Days = [day.date: day]
+        var restamped = day
+        (restamped.published, restamped.note) = ("19 листопада 2026 09:00", "інший текст")
+        check(changes(known, known).isEmpty && changes(known, [day.date: restamped]).isEmpty, "без змін або сама лише позначка часу — тиша")
+        var following = day
+        following.date = "2026-11-20"
+        check(changes(known, [day.date: day, following.date: following]) == [ScheduleChange(day: "2026-11-20", title: "Графік на завтра вже є", body: "4 відключення, загалом 12 год 30 хв без світла.")], "опубліковано графік на завтра")
+        let longer = changes(known, with([38: .off]))
+        check(longer.count == 1 && longer[0].title == "Графік на сьогодні змінився" && longer[0].body == "Тепер без світла 19:00–22:00 (було 19:30–22:00).", "відключення почнеться раніше (\(longer))")
+        let firstMaybe = day.queues["1.2"]!.firstIndex(of: .maybe)!
+        check(changes(known, with([firstMaybe: .on])).isEmpty && changes(known, with([38: .off]), "3.1").isEmpty, "саме лише перемикання або чужа черга — тиша")
+        check(changes([day.date: day, following.date: following], [:]).isEmpty, "день зник із відповіді — тиша")
+
+        func outage(_ end: Int, from start: Int = 25, maybe: Int? = nil) -> Days {
+            var slots = (0..<48).map { (start..<end).contains($0) ? SlotState.off : .on }
+            if let maybe { slots[maybe] = .maybe }
+            return [day.date: DaySchedule(date: day.date, queues: ["1.2": slots], note: "")]
+        }
+        let noon = at(19, 15, 30)
+        func texts(_ from: Int, _ to: Int) -> [String] { changes(outage(from), outage(to), at: noon).flatMap { [$0.title, $0.body] } }
+        check(texts(31, 32) == ["Світло буде на 30 хв пізніше", "Увімкнення перенесли з 15:30 на 16:00."], "відключення продовжили (\(texts(31, 32)))")
+        check(texts(34, 32) == ["Світло буде на годину раніше", "Увімкнення перенесли з 17:00 на 16:00."], "світло дадуть раніше")
+        check(texts(32, 25) == ["Відключення скасували 💛", "З 12:30 до 16:00 світло має бути."], "відключення скасували")
+        check(texts(25, 32) == ["Додали відключення на сьогодні", "Без світла з 12:30 до 16:00."], "відключення додали")
+        check(texts(29, 30).isEmpty, "змінилося лише минуле — тиша")
+        check(changes(outage(31, maybe: 31), outage(32, maybe: 32), at: noon).first?.title == "Світло буде на 30 хв пізніше", "перемикання поруч не заважає впізнати продовження")
+        // 29 грудня о 05:04 у черзі 1.2 прибрали ранкове відключення.
+        let morning = changes(outage(15, from: 12), outage(12, from: 12), at: at(19, 5, 4))
+        check(morning.map(\.title) == ["Відключення скасували 💛"] && morning.map(\.body) == ["З 06:00 до 07:30 світло має бути."], "ранкове відключення скасували")
+
+        let evening22 = at(15, 22, 6, month: 12), without: Days = ["2026-12-15": both[0]], full: Days = ["2026-12-15": both[0], "2026-12-16": both[1]]
+        check(changes(without, full, at: evening22).map { [$0.title, $0.body] } == [["Графік на завтра вже є", "4 відключення, загалом 11 год без світла."]], "Полтава 15.12 о 22:06: завтрашній графік")
+
+        // --- Екстрені відключення: кажемо раз, а потім про те, що графік знову діє.
+        let off = kyivStore.days, on: Days = [day.date: DaySchedule(date: day.date, queues: ["1.1": Array(repeating: .on, count: 48)], note: "")]
+        check(changes(on, off, "1.1").map { [$0.title, $0.body] } == [["Екстрені відключення", "Графік зараз не діє: світло можуть вимкнути будь-коли."]] && changes(off, off, "1.1").isEmpty
+              && changes([:], off, "1.1").count == 1, "графік перестав діяти")
+        check(changes(off, on, "1.1").map { [$0.title, $0.body] } == [["Графік на сьогодні знову діє", "Відключень не заплановано."]], "графік знову діє")
+        check(changes([:], ["2026-11-20": DaySchedule(date: "2026-11-20", queues: [:], note: "", emergency: ["1.1"])], "1.1").isEmpty, "екстрені відключення на завтра — тиша")
+
+        // --- Кому казати: про однакову чергу раз, і лише тому, хто хоче знати.
+        var muted = Place(name: "Дача", regionId: "poltava", queue: "1.2")
+        muted.notifyChanges = false
+        let twin = Place(name: "Батьки", regionId: "poltava", queue: "1.2"), other = Place(name: "Робота", regionId: "poltava", queue: "3.1")
+        let news = ScheduleChange.news(for: [muted, home, twin, other], known: without, new: full, now: evening22)
+        check(news.map { $0.place.name } == ["Дім", "Робота"], "одна черга — одне сповіщення (\(news.map { $0.place.name }))")
+
+        check([0, 1, 2, 3, 5, 6, 40].map(WatchPace.pause) == [60, 30, 60, 120, 480, 600, 600], "щохвилини, а після збоїв дедалі рідше")
 
         // --- Нова версія: новинами стають лише пункти списку; перша перевірка за день іде до релізу, решта до репозиторію.
         let release = Release(version: "2.0", notes: "## Світло 2.0\n\n- Перше.\n- Друге.\n\nДрібниці.")

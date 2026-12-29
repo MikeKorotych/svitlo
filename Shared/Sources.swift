@@ -35,8 +35,9 @@ enum DtekJSON {
                     guard let v = hours[String(h)] else { break }
                     var pair = halves(v)
                     // Набори-конвертори (OE_OUTAGE_DATA) пишуть «вимкнено, потім перемикання» в одній годині
-                    // як msecond. Буквально це «світло є, потім можливо», але після відключення світла ще немає.
-                    if v == "msecond", row.last == .off { pair[0] = .off }
+                    // як msecond. Буквально це «світло є, потім можливо», але перемикання буває лише після відключення:
+                    // або воно почалося раніше, або тривало саме ці пів години.
+                    if v == "msecond", row.last == .off || hours[String(h + 1)].map({ halves($0)[0] }) == .on { pair[0] = .off }
                     row += pair
                 }
                 guard row.count == 48 else {
@@ -91,12 +92,19 @@ enum YasnoJSON {
             throw ParseError.unexpectedLayout("YASNO: \(error.localizedDescription)")
         }
         var byDate: [String: DaySchedule] = [:]
-        for (q, g) in groups {
+        for (q, g) in groups.sorted(by: { $0.key < $1.key }) {
             for day in [g.today, g.tomorrow].compactMap({ $0 }) {
                 // Графіка ще немає — день не створюємо.
                 if day.status == "WaitingForSchedule" { continue }
                 let key = String(day.date.prefix(10))
                 guard key.count == 10 else { continue }
+                var d = byDate[key] ?? DaySchedule(date: key, queues: [:], note: "", published: g.updatedOn)
+                defer { byDate[key] = d }
+                // Слоти порожні, бо графік не діє. Без цієї позначки порожнє читалося як «світло весь день».
+                if day.status == "EmergencyShutdowns" {
+                    d.emergency = (d.emergency ?? []) + [q]
+                    continue
+                }
                 var row = [SlotState](repeating: .on, count: 48)
                 for s in day.slots {
                     let state: SlotState
@@ -108,11 +116,9 @@ enum YasnoJSON {
                     let a = max(0, s.start / 30), b = min(48, (s.end + 29) / 30)
                     if a < b { for i in a..<b { row[i] = state } }
                 }
-                var d = byDate[key] ?? DaySchedule(date: key, queues: [:], note: "", published: g.updatedOn)
                 d.queues[q] = row
-                byDate[key] = d
             }
         }
-        return Array(byDate.values)
+        return byDate.values.sorted { $0.date < $1.date }
     }
 }

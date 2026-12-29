@@ -173,7 +173,14 @@ private struct MenuBarLabel: View {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
-                model.notifier.openPanel = { openWindow(id: "panel") }
+                model.notifier.open = { subject in
+                    switch subject {
+                    case .release: openWindow(id: "panel")
+                    case .place(let id):
+                        model.selection = id
+                        delegate.openMain?()
+                    }
+                }
                 if CommandLine.arguments.contains("--panel") { openWindow(id: "panel") }
                 if CommandLine.arguments.contains("--settings") { openSettings() }
             }
@@ -193,8 +200,26 @@ private struct MenuBarLabel: View {
 }
 
 /// Значок у рядку меню: блискавка в кільці, що заповнюється, поки минає поточний період.
+@MainActor
 enum MenuBarRing {
+    private struct Look: Equatable {
+        let state: SlotState?
+        let progress: Double?
+        let theme: WidgetTheme
+    }
+
+    private static var last: (look: Look, image: NSImage)?
+
+    /// Кожна нова картинка в рядку меню коштує системі десятки мілісекунд, тож однакову віддаємо ту саму.
     static func image(state: SlotState?, progress: Double?, theme: WidgetTheme) -> NSImage {
+        let look = Look(state: state, progress: progress, theme: theme)
+        if let last, last.look == look { return last.image }
+        let image = draw(state: state, progress: progress, theme: theme)
+        last = (look, image)
+        return image
+    }
+
+    private static func draw(state: SlotState?, progress: Double?, theme: WidgetTheme) -> NSImage {
         guard let state, let progress, let tone = theme.tone(state) else {
             let img = NSImage(systemSymbolName: "bolt", accessibilityDescription: "Світло") ?? NSImage()
             img.isTemplate = true
@@ -562,7 +587,7 @@ struct SettingsView: View {
             } header: {
                 Text("Система")
             } footer: {
-                footer("Застосунок живе в рядку меню: оновлює графіки й ставить нагадування, навіть коли вікно закрите.")
+                footer("Застосунок живе в рядку меню: щохвилини перевіряє графіки й ставить нагадування, навіть коли вікно закрите.")
             }
 
             UpdateSection(updater: model.updater)

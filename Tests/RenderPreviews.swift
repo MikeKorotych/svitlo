@@ -96,6 +96,11 @@ enum Fixtures {
         // (l) за шість хвилин до вимкнення: посекундний відлік замість «ще 6 хв»
         now = at(19, 19, 24)
         out.append(Scenario(id: "l", title: "l · живий відлік, 19:24", status: st(store([d19], fetched: at(19, 19, 11)), now)))
+        // (m) екстрені відключення: графік не діє, слотів немає
+        var emergency = DaySchedule(date: "2026-11-19", queues: ["2.1": d19.queues["1.2"]!], note: "", published: nil)
+        emergency.emergency = ["1.2"]
+        now = at(19, 8, 40)
+        out.append(Scenario(id: "m", title: "m · екстрені, 08:40", status: st(store([emergency], fetched: at(19, 8, 39)), now)))
         return out
     }
 }
@@ -309,6 +314,14 @@ struct Sheet: View {
                            customs.map { c in states.map { tile($0, .small, mode, theme: c.1, label: "\(c.0) · \($0.id) · \(mode.rawValue)") } }
                        }),
                  out.appendingPathComponent("custom-variants.png"))
+
+        // Екстрені відключення поруч із «немає даних»: довгий заголовок і пояснення мають уміщатися всюди.
+        let blank = ["f", "m"].compactMap { i in sc.first { $0.id == i } }
+        try save(Sheet(title: "немає даних і екстрені відключення · усі розміри · світла, далі темна",
+                       rows: [Mode.light, .dark].flatMap { mode in
+                           [blank.map { tile($0, .small, mode) } + blank.map { tile($0, .medium, mode) }, blank.map { tile($0, .large, mode) }]
+                       }),
+                 out.appendingPathComponent("emergency.png"))
 
         // Поруч із Календарем: наш малий віджет і груба копія системного.
         func compare(_ dark: Bool) -> [[AnyView]] {

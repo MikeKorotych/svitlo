@@ -19,14 +19,33 @@ struct DaySchedule: Codable, Sendable, Equatable {
     var note: String                 // текст обленерго над таблицею
     var published: String? = nil     // «19 листопада 2026 06:03» — коли обленерго оновило графік
     var noOutages: Bool? = nil       // «…відключення не прогнозується»
+    var emergency: [String]? = nil   // черги, для яких графік не діє: екстрені відключення
+    var source: String? = nil        // звідки цей день
+
+    static let emergencyTitle = "Екстрені відключення"
+    static let emergencyNote = "Графік зараз не діє: світло можуть вимкнути будь-коли."
+
+    func isEmergency(_ queue: String) -> Bool { emergency?.contains(queue) == true }
 }
 
-struct ScheduleStore: Codable, Sendable {
+struct ScheduleStore: Codable, Sendable, Equatable {
     var days: [String: DaySchedule] = [:]
     var fetchedAt: Date?             // останнє успішне оновлення
     var lastAttemptFailed = false
     var sourceName: String? = nil    // звідки взято останній графік («yasno.ua», «poe.pl.ua»…)
     var sourceUpdated: String? = nil // коли джерело оновило графік, як його подає джерело
+
+    /// Без позначок часу: від них не залежать ні значок, ні віджети, ні нагадування.
+    var unstamped: ScheduleStore {
+        var store = self
+        (store.fetchedAt, store.sourceUpdated) = (nil, nil)
+        store.days = days.mapValues {
+            var day = $0
+            day.published = nil
+            return day
+        }
+        return store
+    }
 }
 
 // MARK: - Calendar (Europe/Kyiv)
@@ -80,22 +99,48 @@ enum ParseError: Error, LocalizedError {
     }
 }
 
+/// Сторінка обленерго важить 180 КБ, а програма питає її щохвилини. Тому велике переглядаємо байтами, а рядками стають лише короткі шматки:
+/// регулярний вираз на всю сторінку брав у десятки разів більше процесора.
 enum ScheduleParser {
-    /// Розбирає HTML з /customs/newgpv-info.php.
+    /// Відповідь /customs/newgpv-info.php. Увечері в ній дві таблиці: сьогоднішня й завтрашня, і дату кожної названо в тексті над нею.
+    /// - Returns: порожньо, якщо графік на цю дату ще не опубліковано.
+    static func parseAll(html: String, requested: String) throws -> [DaySchedule] {
+        var html = html
+        return try html.withUTF8 { page in
+            let starts = places(of: "<div class=\"gpvinfodetail\">", in: page)
+            guard starts.count > 1 else { return try parse(page, dateKey: requested).map { [$0] } ?? [] }
+            var days: [DaySchedule] = []
+            for (start, end) in zip(starts, starts.dropFirst() + [page.count]) {
+                guard var day = try parse(UnsafeBufferPointer(rebasing: page[start..<end]), dateKey: requested), let date = date(in: day.note),
+                      !days.contains(where: { $0.date == date }) else { throw ParseError.unexpectedLayout("кілька таблиць без своїх дат") }
+                day.date = date
+                days.append(day)
+            }
+            guard days.contains(where: { $0.date == requested }) else { throw ParseError.unexpectedLayout("немає таблиці на \(requested)") }
+            return days
+        }
+    }
+
+    /// Одна таблиця або повідомлення обленерго.
     /// - Returns: nil, якщо відповідь порожня (графік на дату ще не опубліковано).
     static func parse(html: String, dateKey: String) throws -> DaySchedule? {
-        let trimmed = html.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return nil }
+        var html = html
+        return try html.withUTF8 { try parse($0, dateKey: dateKey) }
+    }
 
-        let note = extractNote(trimmed)
-        let published = trimmed.range(of: "Оновлено:\\s*[^<]+", options: .regularExpression).map {
-            String(trimmed[$0]).replacingOccurrences(of: "Оновлено:", with: "").trimmingCharacters(in: .whitespaces)
+    private static func parse(_ page: UnsafeBufferPointer<UInt8>, dateKey: String) throws -> DaySchedule? {
+        guard page.contains(where: { !" \n\r\t".utf8.contains($0) }) else { return nil }
+
+        let boxes = places(of: "class=\"gpv-box\"", in: page)
+        let note = extractNote(String(decoding: page[..<(boxes.first ?? page.count)], as: UTF8.self))
+        let published = place(of: "Оновлено:", in: page).map { at in
+            String(decoding: page[(at + "Оновлено:".utf8.count)...].prefix { $0 != UInt8(ascii: "<") }, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
         // Відповідь без таблиці — лише текст.
-        guard trimmed.contains("gpv-table") else {
+        guard place(of: "gpv-table", in: page) != nil else {
             // Сторінка техробіт, помилка проксі тощо — не повідомлення обленерго: кеш не чіпаємо.
-            guard trimmed.contains("gpvinfodetail") else {
+            guard place(of: "gpvinfodetail", in: page) != nil else {
                 throw ParseError.unexpectedLayout("немає ні таблиці, ні повідомлення обленерго")
             }
             // «…застосування графіка погодинного відключення … не прогнозується» — світло весь день.
@@ -106,41 +151,55 @@ enum ScheduleParser {
             return DaySchedule(date: dateKey, queues: [:], note: note, published: published)
         }
 
-        let boxes = trimmed.components(separatedBy: "class=\"gpv-box\"").count - 1
-        guard boxes == 1 else { throw ParseError.unexpectedLayout("блоків графіка: \(boxes)") }
-
-        // <td class="gpv-c gpv-s2 gpv-h gpv-past" title="1.1: 00:00–00:30 — ...">
-        let pattern = #"class="gpv-c ([^"]*)" title="(\d\.\d): (\d\d):(\d\d)–"#
-        let re = try NSRegularExpression(pattern: pattern)
-        let ns = trimmed as NSString
-        var queues: [String: [SlotState?]] = [:]
-        for m in re.matches(in: trimmed, range: NSRange(location: 0, length: ns.length)) {
-            let cls = ns.substring(with: m.range(at: 1))
-            let q = ns.substring(with: m.range(at: 2))
-            guard let h = Int(ns.substring(with: m.range(at: 3))),
-                  let mm = Int(ns.substring(with: m.range(at: 4))) else { continue }
-            let idx = h * 2 + mm / 30
-            guard (0..<48).contains(idx) else { continue }
-            let state: SlotState
-            if cls.contains("gpv-s2") { state = .off }
-            else if cls.contains("gpv-s3") { state = .maybe }
-            else if cls.contains("gpv-s1") { state = .on }
-            else { continue }
-            var row = queues[q] ?? Array(repeating: nil, count: 48)
-            // Таблиця дублюється (горизонтальний і вертикальний вигляд) — беремо перше значення.
-            if row[idx] == nil { row[idx] = state }
-            queues[q] = row
-        }
+        guard boxes.count == 1 else { throw ParseError.unexpectedLayout("блоків графіка: \(boxes.count)") }
+        let queues = cells(page)
         guard !queues.isEmpty else { throw ParseError.unexpectedLayout("немає клітинок") }
-        var result: [String: [SlotState]] = [:]
-        for (q, row) in queues {
+        return DaySchedule(date: dateKey, queues: try queues.mapValues { row in
             let filled = row.compactMap { $0 }
-            guard filled.count == 48 else {
-                throw ParseError.unexpectedLayout("черга \(q): \(filled.count) слотів із 48")
-            }
-            result[q] = filled
+            guard filled.count == 48 else { throw ParseError.unexpectedLayout("у черги \(filled.count) слотів із 48") }
+            return filled
+        }, note: note, published: published)
+    }
+
+    /// `<td class="gpv-c gpv-s2 gpv-h gpv-past" title="1.1: 00:00–00:30 — …">`
+    private static func cells(_ page: UnsafeBufferPointer<UInt8>) -> [String: [SlotState?]] {
+        func digit(_ i: Int) -> Int? { i < page.count && (48...57).contains(page[i]) ? Int(page[i]) - 48 : nil }
+        func has(_ text: String, at i: Int) -> Bool { i + text.utf8.count <= page.count && page[i...].starts(with: text.utf8) }
+        let opening = "class=\"gpv-c "
+        var queues: [String: [SlotState?]] = [:]
+        var at = 0
+        while let found = place(of: opening, in: page, from: at) {
+            at = found + opening.utf8.count
+            guard let quote = page[at...].firstIndex(of: UInt8(ascii: "\"")), has("\" title=\"", at: quote) else { continue }
+            let q = quote + "\" title=\"".utf8.count // «1.1: 00:00–»
+            guard digit(q) != nil, has(".", at: q + 1), digit(q + 2) != nil, has(": ", at: q + 3), has(":", at: q + 7), has("–", at: q + 10),
+                  let h1 = digit(q + 5), let h2 = digit(q + 6), let m1 = digit(q + 8), let m2 = digit(q + 9),
+                  let kind = place(of: "gpv-s", in: page, from: at), kind + 5 < quote, let state = digit(kind + 5) else { continue }
+            let slot = (h1 * 10 + h2) * 2 + (m1 * 10 + m2) / 30
+            guard (0..<48).contains(slot), let state = SlotState(rawValue: state) else { continue }
+            let queue = String(decoding: page[q..<(q + 3)], as: UTF8.self)
+            // Таблиця дублюється (горизонтальний і вертикальний вигляд) — беремо перше значення.
+            if queues[queue, default: Array(repeating: nil, count: 48)][slot] == nil { queues[queue, default: Array(repeating: nil, count: 48)][slot] = state }
         }
-        return DaySchedule(date: dateKey, queues: result, note: note, published: published)
+        return queues
+    }
+
+    private static func place(of text: String, in page: UnsafeBufferPointer<UInt8>, from: Int = 0) -> Int? {
+        guard from < page.count, let start = page.baseAddress else { return nil }
+        var text = text
+        return text.withUTF8 { memmem(start + from, page.count - from, $0.baseAddress!, $0.count) }.map { UnsafeRawPointer($0) - UnsafeRawPointer(start) }
+    }
+
+    private static func places(of text: String, in page: UnsafeBufferPointer<UInt8>) -> [Int] {
+        var all: [Int] = []
+        while let next = place(of: text, in: page, from: all.last.map { $0 + 1 } ?? 0) { all.append(next) }
+        return all
+    }
+
+    /// «…в Полтавській області 15 грудня 2026 року…» → 2026-12-15
+    private static func date(in note: String) -> String? {
+        guard let text = note.range(of: #"\d{1,2} \S+ \d{4}(?= року)"#, options: .regularExpression) else { return nil }
+        return Fmt.stamp("\(note[text]) 00:00").map(Kyiv.key)
     }
 
     /// Текст над таблицею: «…застосовується ГПВ в обсязі 3 черги…».
@@ -166,8 +225,8 @@ enum ScheduleParser {
 enum ScheduleService {
     static let endpoint = URL(string: "https://www.poe.pl.ua/customs/newgpv-info.php")!
 
-    /// Графік Полтаваобленерго на дату; nil — ще не опубліковано.
-    static func fetchPoeDay(_ date: Date) async throws -> DaySchedule? {
+    /// Графіки Полтаваобленерго з відповіді на цю дату; порожньо — ще не опубліковано.
+    static func fetchPoe(_ date: Date) async throws -> [DaySchedule] {
         var req = URLRequest(url: endpoint, timeoutInterval: 20)
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
@@ -177,12 +236,7 @@ enum ScheduleService {
         let body = comps.percentEncodedQuery!
             .replacingOccurrences(of: "+", with: "%2B")
         req.httpBody = body.data(using: .utf8)
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
-            throw URLError(.badServerResponse)
-        }
-        let html = String(decoding: data, as: UTF8.self)
-        return try ScheduleParser.parse(html: html, dateKey: Kyiv.key(date))
+        return try ScheduleParser.parseAll(html: String(decoding: await SourceFetcher.data(for: req), as: UTF8.self), requested: Kyiv.key(date))
     }
 }
 
@@ -206,6 +260,7 @@ struct QueueStatus: Sendable {
     var tomorrowNote: String?
     var todayPublished: String?
     var todayNoOutages: Bool
+    var isEmergency = false          // графік на сьогодні не діє: екстрені відключення
     var todayKey: String
     var tomorrowKey: String
     var fetchedAt: Date?
@@ -301,10 +356,11 @@ extension ScheduleStore {
             }
         }
 
+        let isEmergency = days[tk]?.isEmergency(queue) == true
         return QueueStatus(queue: queue, now: now, current: current, next: next, nextOutage: nextOutage,
                            todaySlots: today, tomorrowSlots: tomorrow,
-                           todayNote: days[tk]?.note ?? staleNote(tk), tomorrowNote: days[nk]?.note,
-                           todayPublished: days[tk]?.published, todayNoOutages: days[tk]?.noOutages == true,
+                           todayNote: isEmergency ? DaySchedule.emergencyNote : days[tk]?.note ?? staleNote(tk), tomorrowNote: days[nk]?.note,
+                           todayPublished: days[tk]?.published, todayNoOutages: days[tk]?.noOutages == true, isEmergency: isEmergency,
                            todayKey: tk, tomorrowKey: nk,
                            fetchedAt: fetchedAt, lastAttemptFailed: lastAttemptFailed, currentBegan: began,
                            sourceName: sourceName, sourceUpdated: sourceUpdated)
@@ -326,11 +382,30 @@ enum Fmt {
 
     static func range(_ s: Segment) -> String { "\(Kyiv.hm(s.start))–\(Kyiv.hmEnd(s.end))" }
 
+    /// 1 відключення, 3 відключення, 5 відключень.
+    static func outages(_ n: Int) -> String {
+        let d = n % 10, h = n % 100
+        return "\(n) \(d >= 1 && d <= 4 && !(11...14).contains(h) ? "відключення" : "відключень")"
+    }
+
+    static func total(_ outages: [Segment]) -> String { duration(outages.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }) }
+
     /// ISO-час («2026-11-18T20:30:01+00:00») → «18.11 22:30» за Києвом.
     static func isoStamp(_ iso: String) -> String {
         let f = ISO8601DateFormatter()
         guard let d = f.date(from: iso) else { return iso }
         return "\(dayTitle(Kyiv.key(d))) \(Kyiv.hm(d))"
+    }
+
+    private static let months = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"]
+
+    /// Коли джерело оновило графік. Кожне пише по-своєму: «29 грудня 2026 05:04», «29.12.2026 05:04» або ISO.
+    static func stamp(_ text: String?) -> Date? {
+        guard let text else { return nil }
+        let parts = text.split { " .:".contains($0) }.map(String.init)
+        guard parts.count == 5, let month = Int(parts[1]) ?? months.firstIndex(of: parts[1]).map({ $0 + 1 }),
+              let day = Int(parts[0]), let year = Int(parts[2]), let hour = Int(parts[3]), let minute = Int(parts[4]) else { return ISO8601DateFormatter().date(from: text) }
+        return Kyiv.calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))
     }
 
     static func dayTitle(_ key: String) -> String {

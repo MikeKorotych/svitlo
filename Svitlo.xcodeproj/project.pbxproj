@@ -14,6 +14,7 @@
 		0B54CB76A71DB498567A7C51 /* AppLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 569921308F80CD428FDCC0A5 /* AppLinks.swift */; };
 		14C1B26ACE2ABA6B35100B7C /* ThemeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A94FB25AFE849DF1A82C1BBB /* ThemeModel.swift */; };
 		1A09B9BE23E4FD752A701536 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91FC21FC8DBD5C652F16A5DF /* Theme.swift */; };
+		238550CADAF2D482AC3B77F1 /* ScheduleChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3F0B1D4236FBB57913ACA49 /* ScheduleChanges.swift */; };
 		286C589E716F69B7DAE0CBEF /* NotificationPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 366F345A77CAFE53012F46EC /* NotificationPlanner.swift */; };
 		40ADA38B5FC0D5710703C1D9 /* Regions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E95CF12ED6C4C11DD6C924 /* Regions.swift */; };
 		423AC0F020C034C666EC8329 /* SvitloApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66C70F0B6C190E6F0BCCB6C3 /* SvitloApp.swift */; };
@@ -93,6 +94,7 @@
 		BC50C783F84101CB50844382 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		DA4886AEE0DBF7FBD87ECD84 /* Svitlo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Svitlo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00F0EF20D674620D1CB3C16 /* PlaceEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceEditor.swift; sourceTree = "<group>"; };
+		F3F0B1D4236FBB57913ACA49 /* ScheduleChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleChanges.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -119,6 +121,7 @@
 				B284780DB71EB91A250014D0 /* PlaceDetail.swift */,
 				F00F0EF20D674620D1CB3C16 /* PlaceEditor.swift */,
 				23AE356793C59C15F1DF567B /* Release.swift */,
+				F3F0B1D4236FBB57913ACA49 /* ScheduleChanges.swift */,
 				139BD5D4F2D26554C247584F /* Svitlo.entitlements */,
 				66C70F0B6C190E6F0BCCB6C3 /* SvitloApp.swift */,
 				91FC21FC8DBD5C652F16A5DF /* Theme.swift */,
@@ -283,6 +286,7 @@
 				72DD2307346D4AE75101C425 /* Regions.swift in Sources */,
 				85FC1BAF99C61B04BB88AA69 /* Release.swift in Sources */,
 				98AB914595C20530475D17DA /* Schedule.swift in Sources */,
+				238550CADAF2D482AC3B77F1 /* ScheduleChanges.swift in Sources */,
 				8168EF0F2C2DA1865B49B6EB /* ScheduleViews.swift in Sources */,
 				8E2793FFC4F80284E2A01675 /* Sources.swift in Sources */,
 				423AC0F020C034C666EC8329 /* SvitloApp.swift in Sources */,
@@ -391,7 +395,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = BC49CVRKN2;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -412,7 +416,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -493,7 +497,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = BC49CVRKN2;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -508,7 +512,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

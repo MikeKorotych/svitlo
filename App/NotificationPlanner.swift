@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// Локальні нагадування, поставлені наперед за опублікованим графіком: спрацьовують і без інтернету.
+/// Сповіщення про світло: нагадування, поставлені наперед за опублікованим графіком (спрацьовують і без інтернету), і новини про зміну графіка.
 /// Власник черги сповіщень — лише застосунок (віджет їх не чіпає).
 enum NotificationPlanner {
     static let prefix = "svitlo."
@@ -87,20 +87,29 @@ enum NotificationPlanner {
         let center = UNUserNotificationCenter.current()
         let planned = plan(places: places, stores: stores, now: now)
         let wanted = Set(planned.map(\.id))
-        let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
-        let stale = pending.filter { !wanted.contains($0) }
+        let pending = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(prefix) }
+        let stale = pending.map(\.identifier).filter { !wanted.contains($0) }
         if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
 
-        let have = Set(pending)
-        for p in planned where !have.contains(p.id) {
-            let content = UNMutableNotificationContent()
-            content.title = p.title
-            content.body = p.body
-            content.sound = .default
-            content.threadIdentifier = p.placeId.uuidString
+        // Відключення могли продовжити: початок той самий, а в тексті нагадування старий кінець. Такі ставимо наново.
+        let have = Dictionary(pending.map { ($0.identifier, $0.content.title + $0.content.body) }, uniquingKeysWith: { $1 })
+        for p in planned where have[p.id] != p.title + p.body {
             let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: p.fire)
-            let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: p.id, content: content, trigger: trigger))
+            await add(p.id, p.placeId, p.title, p.body, UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
         }
+    }
+
+    /// Графік змінили: кажемо зараз. Свіжіша новина про ту саму добу заступає попередню.
+    static func tell(_ change: ScheduleChange, _ place: Place) async {
+        await add("change.\(place.id.uuidString).\(change.day)", place.id, change.title, "\(place.name) · \(change.body)", nil)
+    }
+
+    private static func add(_ id: String, _ placeId: UUID, _ title: String, _ body: String, _ trigger: UNNotificationTrigger?) async {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.threadIdentifier = placeId.uuidString
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 }

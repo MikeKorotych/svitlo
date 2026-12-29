@@ -256,16 +256,6 @@ enum DayText {
 
     /// «четвер, 19 листопада»
     static func long(_ date: Date) -> String { long.string(from: date) }
-
-    /// 1 відключення, 3 відключення, 5 відключень.
-    static func outages(_ n: Int) -> String {
-        let d = n % 10, h = n % 100
-        return "\(n) \(d >= 1 && d <= 4 && !(11...14).contains(h) ? "відключення" : "відключень")"
-    }
-
-    static func total(_ outages: [Segment]) -> String {
-        Fmt.duration(outages.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) })
-    }
 }
 
 /// Що буде далі — для «героя», огляду й рядка меню.
@@ -281,7 +271,7 @@ extension QueueStatus {
 
     /// «Світло є · до 19:30» — рядок під назвою місця.
     var shortLine: String? {
-        guard current != nil else { return nil }
+        guard current != nil || isEmergency else { return nil }
         return [title, untilText].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -317,9 +307,9 @@ extension Place {
     /// «Львівська область · черга 3.1»
     var locationLine: String { "\(region?.name ?? "Невідомий регіон") · черга \(queue)" }
 
-    /// «за 15 хв до вимкнення · коли світло повернеться»
+    /// «коли змінять графік · за 15 хв до вимкнення · коли світло повертається»
     var notificationSummary: String? {
-        var parts: [String] = []
+        var parts: [String] = tellsChanges ? ["коли змінять графік"] : []
         if let w = warnBefore { parts.append("за \(w) хв до вимкнення") }
         if notifyOn { parts.append("коли світло повертається") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")

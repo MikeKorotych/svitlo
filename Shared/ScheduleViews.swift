@@ -165,7 +165,7 @@ extension QueueStatus {
     /// Кінець відомих даних: далі не зміна стану, а невідомість.
     var openEnded: Bool { current != nil && next == nil }
 
-    var title: String { current?.state.title ?? "Немає графіка" }
+    var title: String { current?.state.title ?? (isEmergency ? DaySchedule.emergencyTitle : "Немає графіка") }
 
     /// «до 19:30», «увімкнуть 22:00–22:30», «світло до 17:00», «до кінця доби».
     var untilText: String? {
@@ -400,7 +400,8 @@ struct StateTitle: View {
             Text(status.title)
                 .font(ink.theme.titleFont(size))
                 .foregroundStyle(ink.title(state))
-                .lineLimit(1)
+                // «Екстрені відключення» у вузький віджет одним рядком не вміщається.
+                .lineLimit(status.isEmergency ? 2 : 1)
                 .minimumScaleFactor(0.8)
                 .fixedSize(horizontal: false, vertical: true)
                 // Неон: заголовок світиться, як трубка.
