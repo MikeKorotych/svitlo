@@ -111,13 +111,16 @@ enum SharedStore {
     }
 
     /// Оновлює графік регіону: джерела по черзі, перше, що відповіло, перемагає. Невдача не затирає того, що вже відомо.
+    /// - Returns: `hasAnswer` — чи відповіло хоч одне джерело, навіть якщо графіка на екрані воно не підтвердило.
     static func refresh(_ region: Region, from cached: ScheduleStore, now: Date = Date(),
-                        fetch: (Source, Date) async throws -> SourceFetcher.Answer = SourceFetcher.fetch) async -> ScheduleStore {
-        var store = cached
+                        fetch: (Source, Date) async throws -> SourceFetcher.Answer = SourceFetcher.fetch) async -> (store: ScheduleStore, hasAnswer: Bool) {
+        var store = cached, hasAnswer = false
         store.lastAttemptFailed = true
         let today = Kyiv.key(now), yesterday = Kyiv.key(Kyiv.calendar.date(byAdding: .day, value: -1, to: Kyiv.startOfDay(now))!)
         for source in region.sources {
             guard let answer = try? await fetch(source, now) else { continue }
+            hasAnswer = true
+            guard mayReplace(store, with: source, in: region, now: now) else { continue }
             for var day in answer.days {
                 day.source = source.label
                 if replaces(day, store.days[day.date], from: source, in: region) { store.days[day.date] = day }
@@ -126,13 +129,20 @@ enum SharedStore {
             let shown = store.days[today], isOwn = shown.map { $0.source == source.label } ?? true
             if isOwn { (store.sourceName, store.sourceUpdated) = (source.label, answer.updated) }
             // І якщо запасне його не підтверджує, то й не перевірено.
-            guard isOwn || source == region.sources.first || confirms(answer, shown, in: region) else { continue }
+            guard isOwn || source == region.sources.first || confirms(answer, shown) else { continue }
             store.fetchedAt = now
             store.lastAttemptFailed = false
             break
         }
         store.days = store.days.filter { $0.key >= yesterday }
-        return store
+        return (store, hasAnswer)
+    }
+
+    /// Запасне, яке рахує черги по-своєму, вступає, лише коли графіка на сьогодні немає, а основне мовчить понад годину:
+    /// інакше кожен збій виглядав би як новий графік.
+    private static func mayReplace(_ store: ScheduleStore, with source: Source, in region: Region, now: Date) -> Bool {
+        guard !region.isMirrored, source != region.sources.first, store.sourceName == region.sources.first?.label else { return true }
+        return store.days[Kyiv.key(now)] == nil && now.timeIntervalSince(store.fetchedAt ?? .distantPast) > 3600
     }
 
     /// Поки основне джерело мовчить, запасне не затирає його днів, хіба що має новіший графік. Інакше кожен збій виглядав би як зміна.
@@ -142,9 +152,9 @@ enum SharedStore {
         return theirs > ours
     }
 
-    /// Запасне переказує той самий графік, що й на екрані. Якщо воно рахує інакше або відстало, то нічого про нього не каже.
-    private static func confirms(_ answer: SourceFetcher.Answer, _ shown: DaySchedule?, in region: Region) -> Bool {
-        guard region.isMirrored, let shown, let stamp = Fmt.stamp(shown.published) else { return false }
+    /// Копія переказує той самий графік, що й на екрані. Якщо вона відстала, то нічого про нього не каже.
+    private static func confirms(_ answer: SourceFetcher.Answer, _ shown: DaySchedule?) -> Bool {
+        guard let shown, let stamp = Fmt.stamp(shown.published) else { return false }
         return answer.days.contains { $0.date == shown.date && Fmt.stamp($0.published) == stamp }
     }
 
@@ -152,7 +162,7 @@ enum SharedStore {
     static func refreshIfStale(_ region: Region, now: Date = Date(), maxAge: TimeInterval = 10 * 60) async -> ScheduleStore {
         let cached = loadCache(region.id)
         if let f = cached.fetchedAt, now.timeIntervalSince(f) < maxAge, cached.days[Kyiv.key(now)] != nil { return cached }
-        let store = await refresh(region, from: cached, now: now)
+        let store = await refresh(region, from: cached, now: now).store
         saveCache(store, region.id)
         return store
     }

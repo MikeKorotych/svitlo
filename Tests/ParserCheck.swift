@@ -199,12 +199,13 @@ import Foundation
         func answer(_ off: Range<Int>, _ stamp: String) -> DaySchedule {
             DaySchedule(date: "2026-11-19", queues: ["1.2": (0..<48).map { off.contains($0) ? .off : .on }], note: "", published: stamp)
         }
-        func refreshed(_ region: String, _ store: ScheduleStore, _ answers: [Source: DaySchedule]) async -> ScheduleStore {
-            await SharedStore.refresh(Regions.byId(region)!, from: store, now: t) { source, _ in
+        func asked(_ region: String, _ store: ScheduleStore, _ answers: [Source: DaySchedule], at now: Date? = nil) async -> (store: ScheduleStore, hasAnswer: Bool) {
+            await SharedStore.refresh(Regions.byId(region)!, from: store, now: now ?? t) { source, _ in
                 guard let day = answers[source] else { throw URLError(.timedOut) }
                 return ([day], day.published)
             }
         }
+        func refreshed(_ region: String, _ store: ScheduleStore, _ answers: [Source: DaySchedule]) async -> ScheduleStore { await asked(region, store, answers).store }
         let poltava = Regions.byId("poltava")!.sources, city = Regions.byId("kyiv")!.sources
         let own = await refreshed("poltava", ScheduleStore(), [poltava[0]: answer(20..<24, "19 листопада 2026 06:03")])
         check(own.sourceName == "poe.pl.ua" && own.days["2026-11-19"]?.source == "poe.pl.ua" && !own.lastAttemptFailed, "основне джерело відповіло")
@@ -216,10 +217,21 @@ import Foundation
         check(back.sourceName == "poe.pl.ua" && back.days["2026-11-19"]?.queues["1.2"]?[23] == .off, "основне джерело повернулося — графік знову його")
         check(ScheduleChange.find(queue: "1.2", known: newer.days, new: back.days, now: dayStart).isEmpty, "та сама позначка з іншого джерела — тиша")
         let yasno = await refreshed("kyiv", ScheduleStore(), [city[0]: answer(0..<0, "2026-11-19T06:00:00+02:00")])
-        let foreign = await refreshed("kyiv", yasno, [city[1]: answer(20..<30, "19.11.2026 12:00")])
-        check(foreign.days == yasno.days && foreign.sourceName == "yasno.ua", "запасне для Києва рахує інакше й дня YASNO не затирає")
-        let lagging = await refreshed("poltava", own, [poltava[1]: answer(20..<23, "18.11.2026 22:00")])
-        check(foreign.lastAttemptFailed && lagging.lastAttemptFailed && lagging.days == own.days, "запасне, що рахує інакше або відстало, не вдає, що графік перевірено")
+        let foreign = await asked("kyiv", yasno, [city[1]: answer(20..<30, "19.11.2026 12:00")])
+        check(foreign.store.days == yasno.days && foreign.store.sourceName == "yasno.ua", "запасне для Києва рахує інакше й дня YASNO не затирає")
+        let lagging = await asked("poltava", own, [poltava[1]: answer(20..<23, "18.11.2026 22:00")])
+        check(foreign.store.lastAttemptFailed && lagging.store.lastAttemptFailed && lagging.store.days == own.days, "запасне, що рахує інакше або відстало, не вдає, що графік перевірено")
+        let nobody = await asked("poltava", own, [:])
+        check(foreign.hasAnswer && lagging.hasAnswer && !nobody.hasAnswer, "але відповідь є відповідь: темп перевірок не падає")
+        var ahead = answer(20..<30, "19.11.2026 20:00")
+        ahead.date = "2026-11-20"
+        let hiccup = await refreshed("kyiv", yasno, [city[1]: ahead])
+        check(hiccup.days == yasno.days, "збій YASNO не додає завтрашнього графіка із запасного")
+        var unpublished = yasno
+        unpublished.days = [:]
+        let soon = await asked("kyiv", unpublished, [city[1]: answer(20..<30, "19.11.2026 12:00")], at: t.addingTimeInterval(60))
+        let long = await asked("kyiv", unpublished, [city[1]: answer(20..<30, "19.11.2026 12:00")], at: t.addingTimeInterval(3700))
+        check(soon.store.days.isEmpty && long.store.sourceName == "outage-data-ua (GitHub)" && !long.store.lastAttemptFailed, "запасне заступає YASNO, лише коли той мовчить понад годину")
         let only = await refreshed("kyiv", ScheduleStore(), [city[1]: answer(20..<30, "19.11.2026 12:00")])
         let later = await refreshed("kyiv", only, [city[1]: answer(20..<32, "19.11.2026 13:00")])
         check(only.sourceName == "outage-data-ua (GitHub)" && later.days["2026-11-19"]?.queues["1.2"]?[31] == .off, "лише запасне: воно ж і оновлює свій графік")

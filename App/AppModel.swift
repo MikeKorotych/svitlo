@@ -104,7 +104,7 @@ final class AppModel: ObservableObject {
             .sink { [weak self] _ in self?.startClock() }
             .store(in: &ticks)
         watch()
-        Task { await refreshNotificationStatus(); await askForNotificationsOnce() }
+        Task { await refreshNotificationStatus(); await askForNotifications() }
         startClock()
         launchAtLoginOnce()
     }
@@ -201,14 +201,15 @@ final class AppModel: ObservableObject {
     }
 
     /// Питає джерело. Хто спитав, поки відповідь уже їде, дочекається її ж.
+    /// - Returns: чи відповіло хоч одне джерело.
     private func check(_ region: Region, isAsked: Bool = false) async -> Bool {
         if isAsked { asked.insert(region.id) }
         defer { if isAsked { asked.remove(region.id) } }
         if let running = checks[region.id] { return await running.value }
         let check = Task {
-            let store = await SharedStore.refresh(region, from: stores[region.id] ?? ScheduleStore())
+            let (store, hasAnswer) = await SharedStore.refresh(region, from: stores[region.id] ?? ScheduleStore())
             await keep(store, region)
-            return !store.lastAttemptFailed
+            return hasAnswer
         }
         checks[region.id] = check
         defer { checks[region.id] = nil }
@@ -218,17 +219,15 @@ final class AppModel: ObservableObject {
     private func keep(_ store: ScheduleStore, _ region: Region) async {
         guard regions.contains(region) else { return } // місце видалили, поки відповідь їхала
         var store = store
-        let old = stores[region.id], hasAnswer = !store.lastAttemptFailed
-        // Запасне джерело може додати завтрашній графік і тоді, коли сьогоднішнього не підтверджує.
-        let hasDays = hasAnswer || store.days != old?.days
-        if hasDays { SharedStore.saveCache(store, region.id) }
+        let old = stores[region.id], isChecked = !store.lastAttemptFailed
+        if isChecked { SharedStore.saveCache(store, region.id) }
         // Одна невдача ще не новина: за пів хвилини буде наступна спроба.
-        if !hasAnswer, !asked.contains(region.id), let last = store.fetchedAt, Date().timeIntervalSince(last) < 5 * 60 { store.lastAttemptFailed = false }
+        if !isChecked, !asked.contains(region.id), let last = store.fetchedAt, Date().timeIntervalSince(last) < 5 * 60 { store.lastAttemptFailed = false }
         let isNews = store.unstamped != old?.unstamped
         if isNews || !seenWindows.isEmpty { objectWillChange.send() }
         stores[region.id] = store
 
-        if hasDays { await tell(store.days, region) }
+        if isChecked { await tell(store.days, region) }
         // Без новин віджети й нагадування освіжаємо зрідка: щоб віджет знав час перевірки, а нагадування встигали за бюджетом.
         if isNews || Date().timeIntervalSince(lastSweep) > 20 * 60 {
             lastSweep = Date()
@@ -310,12 +309,11 @@ final class AppModel: ObservableObject {
         await refreshNotificationStatus()
     }
 
-    /// До версії 1.2 про зміну графіка програма не казала, тож у тих, хто нагадувань не вмикав, дозволу могла й не просити. Питаємо раз.
-    private func askForNotificationsOnce() async {
-        let key = "didAskForNotifications", defaults = UserDefaults.standard
-        guard notificationsAllowed == nil, places.contains(where: \.notificationsOn), !defaults.bool(forKey: key) else { return }
-        defaults.set(true, forKey: key)
-        await requestNotificationPermission()
+    /// До версії 1.2 про зміну графіка програма не казала, тож у тих, хто нагадувань не вмикав, дозволу могла й не просити.
+    /// Питаємо при запуску, доки людина не відповість: так чи ні.
+    private func askForNotifications() async {
+        if notificationsAllowed == nil, places.contains(where: \.notificationsOn) { await requestNotificationPermission() }
+        Logger().notice("Сповіщення: \(self.notificationsAllowed.map { $0 ? "дозволено" : "заборонено" } ?? "ще не відповіли", privacy: .public)")
     }
 
     func refreshNotificationStatus() async {

@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import UserNotifications
 
 /// Сповіщення про світло: нагадування, поставлені наперед за опублікованим графіком (спрацьовують і без інтернету), і новини про зміну графіка.
@@ -110,6 +111,8 @@ enum NotificationPlanner {
         content.body = body
         content.sound = .default
         content.threadIdentifier = placeId.uuidString
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+        do { try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger)) } catch {
+            Logger().error("Сповіщення не поставлено: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }
