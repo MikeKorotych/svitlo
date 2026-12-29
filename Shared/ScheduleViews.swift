@@ -443,9 +443,13 @@ struct RemainingLabel: View {
                     } else {
                         HStack(spacing: 4) {
                             Text("ще")
-                            Text(timerInterval: status.now...cur.end, countsDown: true)
-                                .monospacedDigit()
-                                .multilineTextAlignment(.leading)
+                            if widgetCountdown {
+                                Text(timerInterval: status.now...cur.end, countsDown: true)
+                                    .monospacedDigit()
+                                    .multilineTextAlignment(.leading)
+                            } else {
+                                WindowCountdown(from: left, to: cur.end)
+                            }
                         }
                         .frame(maxWidth: left >= 3600 ? 96 : 74)
                     }
@@ -459,6 +463,29 @@ struct RemainingLabel: View {
                     .contentTransition(.numericText(countsDown: true))
             }
         }
+    }
+}
+
+/// Посекундний відлік у вікні програми: на вигляд такий самий, як системний `Text(timerInterval:)` у віджеті.
+/// Системний щосекунди змушує перемірювати все довкола. Тут місце під цифри відведено раз, і міняються лише вони.
+private struct WindowCountdown: View {
+    /// Скільки лишалося, коли відлік почався: за цим текстом і відведено місце.
+    let from: TimeInterval
+    let to: Date
+
+    var body: some View {
+        Text(Self.text(from)).hidden().overlay(alignment: .leading) {
+            TimelineView(.periodic(from: to.addingTimeInterval(-LiveCountdown.window), by: 1)) { second in
+                Text(Self.text(to.timeIntervalSince(second.date)))
+            }
+        }
+        .monospacedDigit()
+    }
+
+    /// «7:12». Незавершена секунда рахується за цілу, як у системному відліку.
+    private static func text(_ left: TimeInterval) -> String {
+        let seconds = max(0, Int((left - 0.01).rounded(.up)))
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }
 

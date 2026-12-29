@@ -4,12 +4,19 @@ import ServiceManagement
 import SwiftUI
 import WidgetKit
 
+/// Час значка в рядку меню. Значок видно завжди, тож годинник у нього свій: вікон за собою він не тягне.
+@MainActor
+final class MenuBarClock: ObservableObject {
+    @Published fileprivate(set) var now = Date()
+}
+
 /// Стан застосунку: місця, налаштування, кеші регіонів, фонове оновлення й сповіщення.
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var places: [Place]
     @Published var settings: AppSettings { didSet { settingsChanged(oldValue) } }
     @Published private(set) var stores: [String: ScheduleStore] = [:]
+    /// Час, за яким малюються вікна й панель. Іде, лише поки хоч щось із них видно.
     @Published private(set) var now = Date()
     @Published private(set) var refreshing = false
     @Published var selection: Place.ID?
@@ -18,12 +25,15 @@ final class AppModel: ObservableObject {
     /// Показати вибір теми в головному вікні: перший запуск або «Показати вибір теми ще раз…» у налаштуваннях.
     @Published var choosingTheme = false
 
+    let menuBarClock = MenuBarClock()
     let notifier = UpdateNotifier()
     let updater: Updater
     /// Запуск із вигаданими даними: годинник стоїть, нічого не зберігається й не завантажується.
     let isDemo: Bool
 
     private var ticks: [AnyCancellable] = []
+    private var clock: Timer?
+    private var seenWindows: Set<ObjectIdentifier> = []
     private var lastRefresh = Date.distantPast
 
     init() {
@@ -35,6 +45,7 @@ final class AppModel: ObservableObject {
             settings.themeChosen = true
             stores = demo.stores
             now = demo.now
+            menuBarClock.now = demo.now
             selection = demo.places.first?.id
             notificationsAllowed = true
             return
@@ -56,14 +67,6 @@ final class AppModel: ObservableObject {
         self.selection = places.first?.id
         for id in Set(places.map(\.regionId)) { stores[id] = SharedStore.loadCache(id) }
 
-        // Хвилинний тік для «ще N хв» і фонове оновлення кожні 20 хв, поки застосунок працює (у т. ч. в рядку меню).
-        Timer.publish(every: 30, on: .main, in: .common).autoconnect()
-            .sink { [weak self] d in
-                guard let self else { return }
-                self.now = d
-                if d.timeIntervalSince(self.lastRefresh) > 20 * 60 { Task { await self.refreshAll() } }
-            }
-            .store(in: &ticks)
         // Дозвіл міг змінитися в Системних параметрах — перевіряємо щоразу, коли повертаємось у застосунок.
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in Task { await self?.refreshNotificationStatus() } }
@@ -71,8 +74,42 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
             .sink { [weak self] _ in Task { await self?.refreshAll() } }
             .store(in: &ticks)
+        // Таймер не рахує час сну й не знає, що годинник перевели.
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .merge(with: NotificationCenter.default.publisher(for: .NSSystemClockDidChange))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.startClock() }
+            .store(in: &ticks)
         Task { await refreshAll(); await refreshNotificationStatus() }
+        startClock()
         launchAtLoginOnce()
+    }
+
+    // MARK: Час
+
+    /// Б’є рівно щохвилини: саме тоді міняються «ще N хв» і сам стан. Тут і фонове оновлення кожні 20 хв, поки застосунок працює.
+    private func startClock() {
+        let time = Date()
+        menuBarClock.now = time
+        if !seenWindows.isEmpty { now = time }
+        if time.timeIntervalSince(lastRefresh) > 19.5 * 60 { Task { await refreshAll() } }
+
+        let minute = (time.timeIntervalSinceReferenceDate / 60).rounded(.down) + 1
+        let next = Timer(fire: Date(timeIntervalSinceReferenceDate: minute * 60), interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.startClock() }
+        }
+        next.tolerance = 0.5
+        RunLoop.main.add(next, forMode: .common)
+        clock?.invalidate()
+        clock = next
+    }
+
+    /// Вікно з’явилося перед очима або зникло: закрите, згорнуте чи повністю перекрите іншими.
+    func window(_ window: ObjectIdentifier, isSeen: Bool) {
+        guard isSeen else { seenWindows.remove(window); return }
+        guard seenWindows.insert(window).inserted, !isDemo else { return }
+        // Поки вікна не було видно, час у ньому стояв. Наздоганяє він одразу, без перетікання цифр.
+        withTransaction(\.disablesAnimations, true) { now = Date() }
     }
 
     // MARK: Дані

@@ -103,6 +103,20 @@ import Foundation
         let nextDay = Kyiv.calendar.date(byAdding: .day, value: 1, to: dstDay)!
         check(dstSegs.count == 2 && Kyiv.hm(dstSegs[1].start) == "12:00" && dstSegs[1].end == nextDay
               && nextDay.timeIntervalSince(dstDay) == 23 * 3600, "DST: 12:00 лишається 12:00 у 23-годинну добу")
+        // Швидкий рахунок меж дає те саме, що й календар, у кожну добу року, зокрема в обидва дні переводу годинника.
+        func byCalendar(_ slots: [SlotState], _ start: Date) -> [Segment] {
+            var out: [Segment] = []
+            for (i, state) in slots.enumerated() {
+                let a = Kyiv.slotStart(start, i), b = Kyiv.slotStart(start, i + 1)
+                guard a < b else { continue }
+                if let last = out.last, last.state == state, last.end == a { out[out.count - 1].end = b } else { out.append(Segment(start: a, end: b, state: state)) }
+            }
+            return out
+        }
+        let striped: [SlotState] = (0..<48).map { [.on, .off, .maybe][$0 % 3] }
+        let year = (0..<366).map { Kyiv.calendar.date(byAdding: .day, value: $0, to: dayStart)! }
+        check(year.allSatisfy { segments(for: striped, dayStart: $0) == byCalendar(striped, $0) }, "межі півгодин збігаються з календарем у кожну добу року")
+        check(year.filter { Kyiv.slotStart($0, 48).timeIntervalSince($0) != 24 * 3600 }.map(Kyiv.key) == ["2027-03-28", "2027-10-31"], "серед них обидва дні переводу годинника")
 
         // --- Сповіщення: Дім (Полтава 1.2), попередження за 15 хв і про повернення, о 17:20 19.11.
         var home = Place(name: "Дім", regionId: "poltava", queue: "1.2")

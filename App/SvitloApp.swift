@@ -71,6 +71,42 @@ private enum Dock {
     }
 }
 
+/// Каже моделі, чи видно вікно, у якому стоїть. Про вікно, що відкривається, дізнаємося ще до першого кадру.
+private struct TellsWhenSeen: NSViewRepresentable {
+    let model: AppModel
+
+    func makeNSView(context: Context) -> Watcher { Watcher(model) }
+    func updateNSView(_ view: Watcher, context: Context) {}
+
+    final class Watcher: NSView {
+        private let model: AppModel
+        private var opening: NSKeyValueObservation?
+
+        init(_ model: AppModel) {
+            self.model = model
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            super.viewWillMove(toWindow: newWindow)
+            NotificationCenter.default.removeObserver(self)
+            opening = nil
+            model.window(ObjectIdentifier(self), isSeen: false)
+            guard let newWindow else { return }
+            NotificationCenter.default.addObserver(self, selector: #selector(look), name: NSWindow.didChangeOcclusionStateNotification, object: newWindow)
+            opening = newWindow.observe(\.isVisible) { [weak self] window, _ in
+                MainActor.assumeIsolated { self?.tell(window.isVisible) }
+            }
+        }
+
+        @objc private func look() { tell(window?.occlusionState.contains(.visible) == true) }
+
+        private func tell(_ isSeen: Bool) { model.window(ObjectIdentifier(self), isSeen: isSeen) }
+    }
+}
+
 private extension Scene {
     /// Вікно відкриває `AppDelegate`, а не система.
     func closedAtLaunch() -> some Scene {
@@ -91,6 +127,7 @@ struct SvitloApp: App {
                 .frame(minWidth: 860, minHeight: 620)
                 .tint(Brand.accent)
                 .focusEffectDisabled()
+                .background(TellsWhenSeen(model: model))
                 .modifier(InTheDock())
         }
         .defaultSize(width: 1040, height: 720)
@@ -98,13 +135,14 @@ struct SvitloApp: App {
 
         Settings {
             SettingsView().environmentObject(model).environment(\.widgetTheme, model.theme).tint(Brand.accent).focusEffectDisabled()
+                .background(TellsWhenSeen(model: model))
                 .modifier(InTheDock())
         }
 
         MenuBarExtra {
             panel
         } label: {
-            MenuBarLabel(model: model, updater: model.updater, delegate: delegate)
+            MenuBarLabel(model: model, clock: model.menuBarClock, updater: model.updater, delegate: delegate)
         }
         .menuBarExtraStyle(.window)
 
@@ -116,11 +154,13 @@ struct SvitloApp: App {
 
     private var panel: some View {
         MenuBarContent(updater: model.updater).environmentObject(model).environment(\.widgetTheme, model.theme).tint(Brand.accent).focusEffectDisabled()
+            .background(TellsWhenSeen(model: model))
     }
 }
 
 private struct MenuBarLabel: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var clock: MenuBarClock
     @ObservedObject var updater: Updater
     let delegate: AppDelegate
     @Environment(\.openWindow) private var openWindow
@@ -142,7 +182,7 @@ private struct MenuBarLabel: View {
     /// Кільце з часткою поточного періоду, що минула, і час до його кінця («1:16»).
     @ViewBuilder private var menuLabel: some View {
         if let p = model.places.first {
-            let s = model.status(for: p)
+            let s = model.status(for: p, at: clock.now)
             Image(nsImage: MenuBarRing.image(state: s.current?.state, progress: s.currentProgress, theme: model.theme))
             // Крапка після часу: вийшла нова версія.
             if let r = s.menuBarRemaining { Text(updater.isOffered ? r + " •" : r) }

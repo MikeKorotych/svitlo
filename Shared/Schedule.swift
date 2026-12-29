@@ -240,10 +240,13 @@ struct QueueStatus: Sendable {
 
 func segments(for slots: [SlotState]?, dayStart: Date) -> [Segment] {
     guard let slots else { return [] }
+    // У дні переходу на літній/зимовий час доба має 23 або 25 годин, тож межі півгодин шукає календар.
+    // У звичайну добу вистачає додавання: межі ті самі, а календар тут коштував третину кожного малювання.
+    let isPlainDay = Kyiv.slotStart(dayStart, 48).timeIntervalSince(dayStart) == 24 * 3600
+    func start(_ i: Int) -> Date { isPlainDay ? dayStart.addingTimeInterval(Double(i) * 1800) : Kyiv.slotStart(dayStart, i) }
     var out: [Segment] = []
     for (i, s) in slots.enumerated() {
-        // Через календар, а не «+ i × 30 хв»: у дні переходу на літній/зимовий час доба має 23 або 25 годин.
-        let a = Kyiv.slotStart(dayStart, i), b = Kyiv.slotStart(dayStart, i + 1)
+        let a = start(i), b = start(i + 1)
         guard a < b else { continue }
         if var last = out.last, last.state == s, last.end == a {
             last.end = b
