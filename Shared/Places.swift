@@ -169,3 +169,25 @@ enum SharedStore {
         return store
     }
 }
+
+/// Версія, з якою процес почав роботу. Після оновлення програми macOS лишає старий процес віджета живим, але відкидає все,
+/// що він намалював («Bundle version did not match»), і віджет завмирає на останньому графіку.
+struct RunningBuild: Sendable {
+    private let number: String?, info: URL
+
+    init(of bundle: URL = Bundle.main.bundleURL) {
+        info = bundle.appendingPathComponent("Contents/Info.plist")
+        number = Self.read(info)
+    }
+
+    /// На диску вже інша збірка. Коли прочитати не вдалося (її саме замінюють), вважаємо, що та сама.
+    var isReplaced: Bool {
+        guard let number, let now = Self.read(info) else { return false }
+        return now != number
+    }
+
+    private static func read(_ url: URL) -> String? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return (try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])?["CFBundleVersion"] as? String
+    }
+}

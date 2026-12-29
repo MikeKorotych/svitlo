@@ -326,6 +326,19 @@ import Foundation
               && ReleaseFeed.url(lastCounted: t.addingTimeInterval(-60), now: t) == ReleaseFeed.ofRepository
               && ReleaseFeed.url(lastCounted: t.addingTimeInterval(-26 * 3600), now: t) == ReleaseFeed.ofRelease, "реліз рахується раз на день")
 
+        // --- Програму замінили новою версією, поки процес віджета працює.
+        let bundle = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), info = bundle.appendingPathComponent("Contents/Info.plist")
+        try FileManager.default.createDirectory(at: info.deletingLastPathComponent(), withIntermediateDirectories: true)
+        func put(_ build: String) throws { try PropertyListSerialization.data(fromPropertyList: ["CFBundleVersion": build], format: .binary, options: 0).write(to: info) }
+        try put("5")
+        let running = RunningBuild(of: bundle)
+        let before = running.isReplaced
+        try FileManager.default.removeItem(at: info)
+        let during = running.isReplaced
+        try put("6")
+        check(!before && !during && running.isReplaced && !RunningBuild(of: bundle).isReplaced, "старий процес віджета бачить, що його замінили")
+        try FileManager.default.removeItem(at: bundle)
+
         print(failures == 0 ? "ALL OK" : "\(failures) FAILED")
         exit(failures == 0 ? 0 : 1)
     }

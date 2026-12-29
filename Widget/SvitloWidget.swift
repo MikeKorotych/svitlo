@@ -119,6 +119,8 @@ struct Provider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: SelectQueueIntent, in context: Context) async -> Timeline<SvitloEntry> {
+        // Поступаємося місцем процесові нової версії: macOS запустить його й спитає графік ще раз.
+        if SvitloWidgetBundle.build.isReplaced { exit(0) }
         let now = Date()
         let t = WidgetTarget(configuration)
         // Застосунок у рядку меню оновлює кеш сам; мережа тут — лише якщо кеш застарів.
@@ -168,5 +170,10 @@ struct SvitloWidget: Widget {
 
 @main
 struct SvitloWidgetBundle: WidgetBundle {
+    nonisolated static let build = RunningBuild()
+
+    // Номер треба прочитати одразу, поки програму ще не замінили.
+    init() { _ = Self.build }
+
     var body: some Widget { SvitloWidget() }
 }
