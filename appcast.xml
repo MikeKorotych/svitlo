@@ -5,21 +5,20 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Світло</title>
     <sparkle:bundleIdentifier>ua.korotych.svitlo</sparkle:bundleIdentifier>
     <item>
-      <title>Світло 1.2</title>
-      <pubDate>Tue, 29 Dec 2026 10:01:46 +0000</pubDate>
-      <sparkle:version>5</sparkle:version>
-      <sparkle:shortVersionString>1.2</sparkle:shortVersionString>
+      <title>Світло 1.2.1</title>
+      <pubDate>Tue, 29 Dec 2026 20:59:45 +0000</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>1.2.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <description sparkle:format="plain-text"><![CDATA[«Світло» каже про зміни графіка, щойно вони з’являються.
+      <description sparkle:format="plain-text"><![CDATA[Віджет не завмирає після оновлення програми.
 
-- Сповіщення, коли відключення перенесли, додали чи скасували або вже є графік на завтра. Вимикається окремо для кожного місця.
-- Графік перевіряється щохвилини. Раніше програма питала раз на 20 хвилин.
-- Полтавська область: увечері обленерго показує дві доби одразу, і програма тепер читає обидві.
-- Київ і Дніпро: під час екстрених відключень програма так і пише. Раніше вона показувала, що світло є весь день.]]></description>
-      <enclosure url="https://github.com/MikeKorotych/svitlo/releases/download/v1.2/Svitlo-1.2.dmg" type="application/octet-stream" sparkle:edSignature="0Z5sM5YuNU4Y5BvgcFP8EUjgWawLmWz7KyDNlDuuEyI6QssZIG3PZ0nDI9zSxZWt53dYDT9ksqPhQlp27lIJBA==" length="6647998"></enclosure>
+- Після встановлення нової версії віджет міг годинами показувати старий графік, хоча в програмі він був уже новий. Тепер віджет сам переходить на нову версію.
+- Якщо віджет завмер зараз, один раз вийдіть із системи й увійдіть знову або перезавантажте Mac.
+- Екстрені відключення не лишаються на екрані, коли YASNO про них уже не повідомляє.]]></description>
+      <enclosure url="https://github.com/MikeKorotych/svitlo/releases/download/v1.2.1/Svitlo-1.2.1.dmg" type="application/octet-stream" sparkle:edSignature="ZaXMqQdBnfCSllAo0TH0CpnLDTCBoxldFiDmAc9OZDFmr2ZYSh1p4nDBwW6HJ9LlZAIusjAGHawTlOaCZUw9AA==" length="6676373"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: XKIF5s4OGYE+VxnSM7ttz32CQKe4DjsdEWHBEeN3QYoKSMpWfR9S813ECENKB8N8LCscY5uaHG8aez5iuxwVBA==
-length: 2013
+edSignature: 44bnFlAFuVxdHzg01JBEbkx2nXfLTRK1PBXua3vWx5zGFO3RH/VhDnIOpC4afMwAtwI7dNLNy/n+bQRu5i9aAg==
+length: 1865
 -->
