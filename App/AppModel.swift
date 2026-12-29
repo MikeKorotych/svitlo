@@ -42,6 +42,9 @@ final class AppModel: ObservableObject {
     private var watches: [String: Task<Void, Never>] = [:]
     private var checks: [String: Task<Bool, Never>] = [:]
     private var told: [String: [String: DaySchedule]] = [:]
+    /// Регіони, на відповідь яких зараз чекає людина: їй кажемо й про невдачу.
+    private var asked: Set<String> = []
+    private var planning: Task<Void, Never>?
     private var lastSweep = Date.distantPast
     private let network = NWPathMonitor()
     private var isOnline = true
@@ -148,8 +151,8 @@ final class AppModel: ObservableObject {
     /// Черги регіону: з кешу, якщо він є, інакше — типовий список.
     func queues(for regionId: String) -> [String] {
         if let store = stores[regionId] ?? Optional(SharedStore.loadCache(regionId)),
-           let day = store.days.values.max(by: { $0.date < $1.date }), !day.queues.isEmpty {
-            return day.queues.keys.sorted(by: queueSort)
+           let day = store.days.values.max(by: { $0.date < $1.date }), !day.queueNames.isEmpty {
+            return day.queueNames
         }
         return Regions.byId(regionId)?.defaultQueues ?? allQueues
     }
@@ -200,10 +203,12 @@ final class AppModel: ObservableObject {
 
     /// Питає джерело. Хто спитав, поки відповідь уже їде, дочекається її ж.
     private func check(_ region: Region, isAsked: Bool = false) async -> Bool {
+        if isAsked { asked.insert(region.id) }
+        defer { if isAsked { asked.remove(region.id) } }
         if let running = checks[region.id] { return await running.value }
         let check = Task {
             let store = await SharedStore.refresh(region, from: stores[region.id] ?? ScheduleStore())
-            await keep(store, region, isAsked: isAsked)
+            await keep(store, region)
             return !store.lastAttemptFailed
         }
         checks[region.id] = check
@@ -211,24 +216,24 @@ final class AppModel: ObservableObject {
         return await check.value
     }
 
-    private func keep(_ store: ScheduleStore, _ region: Region, isAsked: Bool) async {
+    private func keep(_ store: ScheduleStore, _ region: Region) async {
         guard regions.contains(region) else { return } // місце видалили, поки відповідь їхала
         var store = store
         let old = stores[region.id], hasAnswer = !store.lastAttemptFailed
         if hasAnswer { SharedStore.saveCache(store, region.id) }
         // Одна невдача ще не новина: за пів хвилини буде наступна спроба.
-        if !hasAnswer, !isAsked, let last = store.fetchedAt, Date().timeIntervalSince(last) < 5 * 60 { store.lastAttemptFailed = false }
+        if !hasAnswer, !asked.contains(region.id), let last = store.fetchedAt, Date().timeIntervalSince(last) < 5 * 60 { store.lastAttemptFailed = false }
         let isNews = store.unstamped != old?.unstamped
         if isNews || !seenWindows.isEmpty { objectWillChange.send() }
         stores[region.id] = store
 
+        if hasAnswer { await tell(store.days, region) }
         // Без новин віджети й нагадування освіжаємо зрідка: щоб віджет знав час перевірки, а нагадування встигали за бюджетом.
         if isNews || Date().timeIntervalSince(lastSweep) > 20 * 60 {
             lastSweep = Date()
             WidgetCenter.shared.reloadAllTimelines()
             await rescheduleNotifications()
         }
-        if hasAnswer { await tell(store.days, region) }
     }
 
     /// Порівнює графік із тим, про який людина вже знає, і каже про зміни. Уперше порівнювати немає з чим.
@@ -320,7 +325,14 @@ final class AppModel: ObservableObject {
         if was != true, notificationsAllowed == true { await rescheduleNotifications() }
     }
 
+    /// Черга нагадувань одна на всі регіони, тож перебудови йдуть одна за одною, і кожна бере графіки, свіжі на свій початок.
     func rescheduleNotifications() async {
-        await NotificationPlanner.reschedule(places: places, stores: stores, now: Date())
+        let previous = planning
+        let next = Task {
+            await previous?.value
+            await NotificationPlanner.reschedule(places: places, stores: stores, now: Date())
+        }
+        planning = next
+        await next.value
     }
 }

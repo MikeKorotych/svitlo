@@ -26,6 +26,9 @@ struct DaySchedule: Codable, Sendable, Equatable {
     static let emergencyNote = "Графік зараз не діє: світло можуть вимкнути будь-коли."
 
     func isEmergency(_ queue: String) -> Bool { emergency?.contains(queue) == true }
+
+    /// Усі черги доби: і ті, для яких графік зараз не діє.
+    var queueNames: [String] { Set(queues.keys).union(emergency ?? []).sorted(by: queueSort) }
 }
 
 struct ScheduleStore: Codable, Sendable, Equatable {

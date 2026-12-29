@@ -183,15 +183,17 @@ import Foundation
         let stopped = kyivStore.status(queue: "1.1", at: t, switchingAsOn: false), usual = kyivStore.status(queue: "2.1", at: t, switchingAsOn: false)
         check(emergency.count == 1 && stopped.current == nil && stopped.isEmergency && stopped.todayNote == DaySchedule.emergencyNote, "екстрені відключення: графік не діє")
         check(usual.current?.state == .on && !usual.isEmergency, "група, для якої графік діє, показана за графіком")
+        check(emergency.first?.queueNames == ["1.1", "2.1"], "черга без чинного графіка лишається у виборі черг")
 
-        // --- Набір OE_OUTAGE_DATA: година «пів години без світла, далі перемикання» серед світла.
-        func hour(_ i: Int, _ value: String, next: String = "yes") throws -> [SlotState]? {
+        // --- Копія Полтаваобленерго в OE_OUTAGE_DATA: година «пів години без світла, далі перемикання» серед світла.
+        func hour(_ i: Int, _ value: String, next: String = "yes", isPoeCopy: Bool = true) throws -> [SlotState]? {
             let hours = (1...24).map { "\"\($0)\":\"\($0 == i ? value : $0 == i + 1 ? next : "yes")\"" }.joined(separator: ",")
-            let row = try DtekJSON.parse(Data("{\"fact\":{\"data\":{\"1798495200\":{\"GPV1.2\":{\(hours)}}}}}".utf8)).first?.queues["1.2"]
+            let row = try DtekJSON.parse(Data("{\"fact\":{\"data\":{\"1798495200\":{\"GPV1.2\":{\(hours)}}}}}".utf8), isPoeCopy: isPoeCopy).first?.queues["1.2"]
             return row.map { Array($0[(2 * i - 2)..<(2 * i)]) }
         }
         check(try hour(8, "msecond") == [.off, .maybe] && hour(8, "msecond", next: "mfirst") == [.on, .maybe] && hour(8, "second") == [.on, .off],
               "самотнє перемикання буває лише після відключення")
+        check(try hour(8, "msecond", isPoeCopy: false) == [.on, .maybe], "в інших наборах msecond означає рівно те, що написано")
 
         // --- Джерело мовчить: запасне не вдає, що графік змінили.
         func answer(_ off: Range<Int>, _ stamp: String) -> DaySchedule {

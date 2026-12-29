@@ -38,6 +38,8 @@ struct Region: Identifiable, Hashable, Sendable {
 
 private let bask = "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/"
 private let oe = "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/"
+/// Копія сторінки Полтаваобленерго.
+private let poeCopy = oe + "Poltavaoblenergo.json"
 
 enum Regions {
     static let all: [Region] = [
@@ -47,7 +49,7 @@ enum Regions {
         Region(id: "dnipro-cek", name: "Дніпро (ЦЕК)", sources: [.yasno(region: 3, dso: 303)], groupCount: 12),
         Region(id: "dnipro-oblast", name: "Дніпропетровська область", sources: [.dtek(bask + "dnipro.json")], groupCount: 12),
         Region(id: "odesa", name: "Одеська область", sources: [.dtek(bask + "odesa.json")], groupCount: 12),
-        Region(id: "poltava", name: "Полтавська область", sources: [.poe, .dtek(oe + "Poltavaoblenergo.json")], groupCount: 12),
+        Region(id: "poltava", name: "Полтавська область", sources: [.poe, .dtek(poeCopy)], groupCount: 12),
         Region(id: "vinnytsia", name: "Вінницька область",
                sources: [.dtek("https://raw.githubusercontent.com/vn-progr/gpv-voe-vinnytsia/main/data/Vinnytsiaoblenerho.json")],
                groupCount: 12),
@@ -130,14 +132,18 @@ private actor GitHubFiles {
         let refs = URL(string: "https://github.com/\(path[1])/\(path[2])/info/refs?service=git-upload-pack")!
         let heads = (try? await SourceFetcher.get(refs)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         guard let commit = heads.range(of: "[0-9a-f]{40}(?= HEAD)", options: .regularExpression).map({ String(heads[$0]) }) else {
-            return try DtekJSON.parse(await SourceFetcher.get(url))
+            return try parse(await SourceFetcher.get(url), of: url)
         }
         if let known = known[url], known.commit == commit { return known.days }
         let fresh = URL(string: url.absoluteString.replacingOccurrences(of: "/main/", with: "/\(commit)/"))!
         // Щойно зробленого коміту сервер файлів може ще не знати.
-        guard let data = try? await SourceFetcher.get(fresh) else { return try DtekJSON.parse(await SourceFetcher.get(url)) }
-        let days = try DtekJSON.parse(data)
+        guard let data = try? await SourceFetcher.get(fresh) else { return try parse(await SourceFetcher.get(url), of: url) }
+        let days = try parse(data, of: url)
         known[url] = (commit, days)
         return days
+    }
+
+    private func parse(_ data: Data, of url: URL) throws -> [DaySchedule] {
+        try DtekJSON.parse(data, isPoeCopy: url.absoluteString == poeCopy)
     }
 }

@@ -16,7 +16,8 @@ enum DtekJSON {
         let data: [String: [String: [String: String]]]
     }
 
-    static func parse(_ data: Data) throws -> [DaySchedule] {
+    /// - Parameter isPoeCopy: набір переписано з таблиць Полтаваобленерго, де перемикання буває лише після відключення.
+    static func parse(_ data: Data, isPoeCopy: Bool = false) throws -> [DaySchedule] {
         let root: Root
         do { root = try JSONDecoder().decode(Root.self, from: data) } catch {
             throw ParseError.unexpectedLayout("DTEK JSON: \(error.localizedDescription)")
@@ -35,9 +36,10 @@ enum DtekJSON {
                     guard let v = hours[String(h)] else { break }
                     var pair = halves(v)
                     // Набори-конвертори (OE_OUTAGE_DATA) пишуть «вимкнено, потім перемикання» в одній годині
-                    // як msecond. Буквально це «світло є, потім можливо», але перемикання буває лише після відключення:
-                    // або воно почалося раніше, або тривало саме ці пів години.
-                    if v == "msecond", row.last == .off || hours[String(h + 1)].map({ halves($0)[0] }) == .on { pair[0] = .off }
+                    // як msecond. Буквально це «світло є, потім можливо», але відключення почалося раніше
+                    // або, в копії Полтаваобленерго, тривало саме ці пів години.
+                    let isWholeOutage = isPoeCopy && hours[String(h + 1)].map { halves($0)[0] } == .on
+                    if v == "msecond", row.last == .off || isWholeOutage { pair[0] = .off }
                     row += pair
                 }
                 guard row.count == 48 else {
