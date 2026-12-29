@@ -121,6 +121,8 @@ enum SharedStore {
             guard let answer = try? await fetch(source, now) else { continue }
             hasAnswer = true
             guard mayReplace(store, with: source, in: region, now: now) else { continue }
+            // Основне відповіло, а дня вже не називає: екстрені відключення скінчилися, графіка ще немає.
+            if source == region.sources.first { store.days = store.days.filter { $0.key < today || $0.value.emergency == nil } }
             for var day in answer.days {
                 day.source = source.label
                 if replaces(day, store.days[day.date], from: source, in: region) { store.days[day.date] = day }

@@ -78,7 +78,7 @@ enum YasnoJSON {
         let updatedOn: String?
     }
     private struct Day: Decodable {
-        let slots: [Slot]
+        let slots: [Slot]?
         let date: String
         let status: String?
     }
@@ -93,9 +93,13 @@ enum YasnoJSON {
         do { groups = try JSONDecoder().decode([String: Group].self, from: data) } catch {
             throw ParseError.unexpectedLayout("YASNO: \(error.localizedDescription)")
         }
+        // Порожня відповідь — збій, а не «графіка немає»: інакше вона знімала б екстрені відключення.
+        guard !groups.isEmpty else { throw ParseError.unexpectedLayout("YASNO: немає черг") }
         var byDate: [String: DaySchedule] = [:]
         for (q, g) in groups.sorted(by: { $0.key < $1.key }) {
-            for day in [g.today, g.tomorrow].compactMap({ $0 }) {
+            let days = [g.today, g.tomorrow].compactMap { $0 }
+            guard !days.isEmpty else { throw ParseError.unexpectedLayout("YASNO: черга \(q) без днів") }
+            for day in days {
                 // Графіка ще немає — день не створюємо.
                 if day.status == "WaitingForSchedule" { continue }
                 let key = String(day.date.prefix(10))
@@ -107,8 +111,12 @@ enum YasnoJSON {
                     d.emergency = (d.emergency ?? []) + [q]
                     continue
                 }
+                // Незнайомий статус без слотів теж не означає «світло весь день».
+                guard let slots = day.slots, !slots.isEmpty || day.status == nil || day.status == "ScheduleApplies" else {
+                    throw ParseError.unexpectedLayout("YASNO: черга \(q), статус \(day.status ?? "")")
+                }
                 var row = [SlotState](repeating: .on, count: 48)
-                for s in day.slots {
+                for s in slots {
                     let state: SlotState
                     switch s.type {
                     case "NotPlanned": continue

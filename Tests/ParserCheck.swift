@@ -184,6 +184,12 @@ import Foundation
         check(emergency.count == 1 && stopped.current == nil && stopped.isEmergency && stopped.todayNote == DaySchedule.emergencyNote, "екстрені відключення: графік не діє")
         check(usual.current?.state == .on && !usual.isEmergency, "група, для якої графік діє, показана за графіком")
         check(emergency.first?.queueNames == ["1.1", "2.1"], "черга без чинного графіка лишається у виборі черг")
+        func oneDay(_ rest: String) -> String { #"{"1.1":{"today":{"date":"2026-11-19T00:00:00+02:00",\#(rest)}}}"# }
+        func parsed(_ json: String) -> [DaySchedule]? { try? YasnoJSON.parse(Data(json.utf8)) }
+        check(["{}", #"{"error":"temporarily unavailable"}"#, #"{"1.1":{}}"#, oneDay(#""slots":[],"status":"SomethingNew""#), oneDay(#""status":"ScheduleApplies""#)].allSatisfy { parsed($0) == nil },
+              "збій і незнайомий статус без слотів — помилка, а не «світло весь день»")
+        check(parsed(oneDay(#""status":"EmergencyShutdowns""#))?.first?.emergency == ["1.1"], "екстрені без слотів узагалі")
+        check(parsed(oneDay(#""slots":[{"start":840,"end":1020,"type":"Definite"}],"status":"SomethingNew""#))?.first?.queues["1.1"]?[28] == .off, "незнайомий статус зі слотами читаємо")
 
         // --- Копія Полтаваобленерго в OE_OUTAGE_DATA: година «пів години без світла, далі перемикання» серед світла.
         func hour(_ i: Int, _ value: String, next: String = "yes", isPoeCopy: Bool = true) throws -> [SlotState]? {
@@ -232,6 +238,15 @@ import Foundation
         let soon = await asked("kyiv", unpublished, [city[1]: answer(20..<30, "19.11.2026 12:00")], at: t.addingTimeInterval(60))
         let long = await asked("kyiv", unpublished, [city[1]: answer(20..<30, "19.11.2026 12:00")], at: t.addingTimeInterval(3700))
         check(soon.store.days.isEmpty && long.store.sourceName == "outage-data-ua (GitHub)" && !long.store.lastAttemptFailed, "запасне заступає YASNO, лише коли той мовчить понад годину")
+        // --- Екстрені скасували, а графіка на завтра ще немає: YASNO дня не називає, і позначка на ньому не лишається.
+        var paused = yasno
+        for date in ["2026-11-19", "2026-11-20"] {
+            paused.days[date] = DaySchedule(date: date, queues: [:], note: "", emergency: ["1.2"], source: "yasno.ua")
+        }
+        let lifted = await refreshed("kyiv", paused, [city[0]: answer(20..<24, "2026-11-19T12:00:00+02:00")])
+        check(lifted.days.keys.sorted() == ["2026-11-19"] && lifted.days["2026-11-19"]?.isEmergency("1.2") == false, "екстрені скінчилися: день без графіка їх більше не тримає (\(lifted.days.keys.sorted()))")
+        let mute = await refreshed("kyiv", paused, [city[1]: answer(20..<24, "19.11.2026 12:00")])
+        check(mute.days == paused.days, "запасне екстрених не скасовує")
         let only = await refreshed("kyiv", ScheduleStore(), [city[1]: answer(20..<30, "19.11.2026 12:00")])
         let later = await refreshed("kyiv", only, [city[1]: answer(20..<32, "19.11.2026 13:00")])
         check(only.sourceName == "outage-data-ua (GitHub)" && later.days["2026-11-19"]?.queues["1.2"]?[31] == .off, "лише запасне: воно ж і оновлює свій графік")
